@@ -163,6 +163,25 @@ struct CursorSessionTests {
         #expect(showsQuotas())
         #expect(try database.snapshot() == before)
     }
+
+    @Test func readsACleanlyClosedWriteAheadLogDatabaseWithoutSidecars() async throws {
+        let token = SampleCursorDatabase.token(subject: "auth0|sample-user")
+        try database.store(accessToken: token, writeAheadLog: true, persistWriteAheadLog: false)
+        let before = try database.snapshot()
+        let path = database.file.path(percentEncoded: false)
+        #expect(!FileManager.default.fileExists(atPath: path + "-wal"))
+        #expect(!FileManager.default.fileExists(atPath: path + "-shm"))
+
+        await openPanel()
+        core.refresh()
+        await core.queriesFinished()
+
+        #expect(showsQuotas())
+        #expect(await transport.quotaRequests(to: .cursor).first?.value(forHTTPHeaderField: "Authorization") == "Bearer \(token)")
+        #expect(!FileManager.default.fileExists(atPath: path + "-wal"))
+        #expect(!FileManager.default.fileExists(atPath: path + "-shm"))
+        #expect(try database.snapshot() == before)
+    }
 }
 
 /// A fictional `state.vscdb` in a temporary directory, shaped like Cursor's.
@@ -196,16 +215,16 @@ struct SampleCursorDatabase {
 
     /// Stores the access token, with the neighbouring keys Cursor keeps, or
     /// removes it when `nil`.
-    func store(accessToken: String?, writeAheadLog: Bool = false) throws {
+    func store(accessToken: String?, writeAheadLog: Bool = false, persistWriteAheadLog: Bool = true) throws {
         if writeAheadLog {
-            try execute("PRAGMA journal_mode=WAL")
+            try execute("PRAGMA journal_mode=WAL", persistWriteAheadLog: persistWriteAheadLog)
         }
-        try execute("INSERT INTO ItemTable VALUES ('cursorAuth/refreshToken', 'sample-refresh-token')")
-        try execute("INSERT INTO ItemTable VALUES ('cursorAuth/cachedEmail', 'sample@example.com')")
+        try execute("INSERT INTO ItemTable VALUES ('cursorAuth/refreshToken', 'sample-refresh-token')", persistWriteAheadLog: persistWriteAheadLog)
+        try execute("INSERT INTO ItemTable VALUES ('cursorAuth/cachedEmail', 'sample@example.com')", persistWriteAheadLog: persistWriteAheadLog)
         if let accessToken {
-            try execute("INSERT INTO ItemTable VALUES ('cursorAuth/accessToken', '\(accessToken)')")
+            try execute("INSERT INTO ItemTable VALUES ('cursorAuth/accessToken', '\(accessToken)')", persistWriteAheadLog: persistWriteAheadLog)
         } else {
-            try execute("DELETE FROM ItemTable WHERE key = 'cursorAuth/accessToken'")
+            try execute("DELETE FROM ItemTable WHERE key = 'cursorAuth/accessToken'", persistWriteAheadLog: persistWriteAheadLog)
         }
     }
 
@@ -228,11 +247,20 @@ struct SampleCursorDatabase {
         return Snapshot(contents: try Data(contentsOf: file), modified: attributes[.modificationDate] as? Date)
     }
 
-    private func execute(_ sql: String) throws {
+    private func execute(_ sql: String, persistWriteAheadLog: Bool = true) throws {
         var database: OpaquePointer?
         defer { sqlite3_close_v2(database) }
-        guard sqlite3_open(file.path(percentEncoded: false), &database) == SQLITE_OK,
-              sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK
-        else { throw CocoaError(.fileWriteUnknown) }
+        guard sqlite3_open(file.path(percentEncoded: false), &database) == SQLITE_OK else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        if !persistWriteAheadLog {
+            var persist: Int32 = 0
+            guard sqlite3_file_control(database, "main", SQLITE_FCNTL_PERSIST_WAL, &persist) == SQLITE_OK else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        }
+        guard sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK else {
+            throw CocoaError(.fileWriteUnknown)
+        }
     }
 }
