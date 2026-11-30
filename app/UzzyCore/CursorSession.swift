@@ -90,6 +90,18 @@ public struct CursorSessionReader: SessionReader {
 
     /// The access token, and the plan when there is one to read.
     private func stored() -> (token: StoredValue, plan: String?) {
+        let live = stored(immutable: false)
+        // When Cursor closes cleanly, Electron's SQLite checkpoints the WAL
+        // and removes `-wal` and `-shm`. Apple's libsqlite3 fails with
+        // `SQLITE_CANTOPEN` on a WAL database opened `mode=ro` without those
+        // sidecar files, so fall back to `immutable=1` only when neither exists.
+        if case .unavailable = live.token, !hasWriteAheadLogSidecars() {
+            return stored(immutable: true)
+        }
+        return live
+    }
+
+    private func stored(immutable: Bool) -> (token: StoredValue, plan: String?) {
         var database: OpaquePointer?
         defer { sqlite3_close_v2(database) }
         // `mode=ro` on top of the read-only flag: SQLite never writes to the
@@ -97,7 +109,11 @@ public struct CursorSessionReader: SessionReader {
         var address = URLComponents()
         address.scheme = "file"
         address.path = databaseFile.path(percentEncoded: false)
-        address.queryItems = [URLQueryItem(name: "mode", value: "ro")]
+        var queryItems = [URLQueryItem(name: "mode", value: "ro")]
+        if immutable {
+            queryItems.append(URLQueryItem(name: "immutable", value: "1"))
+        }
+        address.queryItems = queryItems
         guard let uri = address.string else { return (.unavailable, nil) }
         let openStatus = sqlite3_open_v2(uri, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil)
         guard openStatus == SQLITE_OK else { return (Self.failure(for: openStatus), nil) }
@@ -109,6 +125,12 @@ public struct CursorSessionReader: SessionReader {
         guard case .found(let plan) = Self.value(of: "cursorAuth/stripeMembershipType", in: database), !plan.isEmpty
         else { return (token, nil) }
         return (token, plan)
+    }
+
+    private func hasWriteAheadLogSidecars() -> Bool {
+        let path = databaseFile.path(percentEncoded: false)
+        let manager = FileManager.default
+        return manager.fileExists(atPath: path + "-wal") || manager.fileExists(atPath: path + "-shm")
     }
 
     private static func value(of key: String, in database: OpaquePointer?) -> StoredValue {
