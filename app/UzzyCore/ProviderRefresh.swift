@@ -27,12 +27,18 @@ protocol ProviderAdapter {
     /// The failure to report when `session`'s endpoint cannot be reached;
     /// `nil` keeps `.offline`.
     static func failure(whenUnreachable session: Session) -> Failure?
+    /// The query runs the provider's official CLI, which the app stops when
+    /// the panel closes and nothing is refreshed in the background, so no
+    /// process outlives what the person is looking at.
+    static var stopsQueryWhenPanelCloses: Bool { get }
 }
 
 extension ProviderAdapter {
     static func metadataRequest(for session: Session, after response: Data) -> URLRequest? { nil }
 
     static var rereadsRejectedSession: Bool { false }
+
+    static var stopsQueryWhenPanelCloses: Bool { false }
 
     static func failure(whenUnreachable session: Session) -> Failure? { nil }
 
@@ -178,12 +184,7 @@ final class ProviderRefresh {
             reading = wait.rateLimitUntil(at: clock.now()).map { .failed(.rateLimited(until: $0), keeping: nil) } ?? .loading
             if isPanelOpen { panelOpened() }
         } else {
-            if let query, let queryID {
-                retiredQueries[queryID] = query
-                query.cancel()
-            }
-            query = nil
-            queryID = nil
+            cancelQuery()
             scheduledRetry = nil
             scheduledRecheck = nil
             rejectedSession = nil
@@ -222,11 +223,25 @@ final class ProviderRefresh {
         startQuery(.read(skipping: nil), refreshingCredits: true)
     }
 
-    /// Stops scheduling retries. A query in flight still finishes.
-    func panelClosed() {
+    /// Stops scheduling retries. A query in flight still finishes, unless
+    /// `stoppingQuery` and the adapter stops its queries when the panel
+    /// closes: then it is cancelled, and the card keeps what it showed.
+    func panelClosed(stoppingQuery: Bool = false) {
         isPanelOpen = false
         scheduledRetry = nil
         scheduledRecheck = nil
+        if stoppingQuery, adapter.stopsQueryWhenPanelCloses {
+            cancelQuery()
+        }
+    }
+
+    /// Cancels the query in flight, if any. The card keeps what it shows.
+    private func cancelQuery() {
+        guard let query, let queryID else { return }
+        retiredQueries[queryID] = query
+        query.cancel()
+        self.query = nil
+        self.queryID = nil
     }
 
     /// Returns once no query is in flight.
@@ -465,6 +480,7 @@ final class ProviderRefresh {
         case .networkError: return .failed(adapter.failure(whenUnreachable: session) ?? .offline)
         case .timeout: return .failed(.timedOut)
         case .responseTooLarge: return .failed(.responseTooLarge)
+        case .failure(let failure): return .failed(failure)
         }
         switch response.status {
         case 200:
@@ -595,14 +611,16 @@ private extension Failure {
         case .storeBusy: self = .sessionStoreBusy
         case .unknownFormat: self = .incompatibleSession
         case .needsAccess: self = .sessionNeedsAccess
+        case .cliNotFound: self = .cliNotFound
         }
     }
 
-    /// The network or the provider's server failed, or the provider asked to
-    /// wait (429): it may work shortly.
+    /// The network or the provider's server failed, the provider asked to
+    /// wait (429), or its CLI failed in a way that may pass: it may work
+    /// shortly.
     var isWorthRetrying: Bool {
         switch self {
-        case .offline, .timedOut, .serverError, .rateLimited: true
+        case .offline, .timedOut, .serverError, .rateLimited, .cliFailed: true
         default: false
         }
     }

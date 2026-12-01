@@ -101,6 +101,50 @@ public enum Samples {
       "autoBucketModels": ["sample-model"]
     }
     """#.utf8)
+
+    /// `agy -p "/usage" --output-format json`, read at 2026-09-23T14:32:00Z.
+    /// Each group sends its weekly bucket before its 5-hour one. Gemini is
+    /// in use; nobody used Claude and GPT yet, so its buckets are full and
+    /// reset at the Unix epoch. Includes fields that are ignored (the text
+    /// `response`, descriptions and token usage).
+    public static let antigravityUsageResponse = Data(#"""
+    {
+      "conversation_id": "",
+      "status": "SUCCESS",
+      "response": "Gemini Models\tWeekly Limit Remaining\t64%\t2026-09-28T12:32:00Z\n",
+      "duration_seconds": 0,
+      "num_turns": 0,
+      "usage": {"input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0, "cache_read_tokens": 0, "total_tokens": 0},
+      "command": {
+        "name": "usage",
+        "data": {
+          "description": "Sample description",
+          "groups": [
+            {
+              "name": "Gemini Models",
+              "description": "Models within this group: Gemini Flash, Gemini Pro",
+              "buckets": [
+                {"id": "gemini-weekly", "name": "Weekly Limit Remaining", "description": "Sample description",
+                 "window": "weekly", "remaining_fraction": 0.64, "reset_time": "2026-09-28T12:32:00Z"},
+                {"id": "gemini-5h", "name": "Five Hour Limit Remaining", "description": "Sample description",
+                 "window": "5h", "remaining_fraction": 0.96, "reset_time": "2026-09-23T18:17:00Z"}
+              ]
+            },
+            {
+              "name": "Claude and GPT models",
+              "description": "Models within this group: Claude Opus, Claude Sonnet",
+              "buckets": [
+                {"id": "3p-weekly", "name": "Weekly Limit Remaining", "window": "weekly",
+                 "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z"},
+                {"id": "3p-5h", "name": "Five Hour Limit Remaining", "window": "5h",
+                 "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z"}
+              ]
+            }
+          ]
+        }
+      }
+    }
+    """#.utf8)
 }
 
 #endif

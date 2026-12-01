@@ -24,6 +24,7 @@ struct SettingsView: View {
     @AppStorage(ProviderPreferences.claudeKey) private var showClaude = true
     @AppStorage(ProviderPreferences.codexKey) private var showCodex = true
     @AppStorage(ProviderPreferences.cursorKey) private var showCursor = true
+    @AppStorage(ProviderPreferences.antigravityKey) private var showAntigravity = true
     @AppStorage(UpdatePreferences.checkKey) private var checkForUpdates = true
     @AppStorage(NotificationPreferences.backgroundRefreshKey) private var backgroundRefresh = false
     @AppStorage(NotificationPreferences.intervalKey) private var intervalMinutes = NotificationPreferences.defaultIntervalMinutes
@@ -63,6 +64,7 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: showClaude) { _, enabled in setProviderEnabled(.claude, enabled) }
         .onChange(of: showCodex) { _, enabled in setProviderEnabled(.codex, enabled) }
+        .onChange(of: showAntigravity) { _, enabled in setProviderEnabled(.antigravity, enabled) }
         .onChange(of: showCursor) { _, enabled in
             let hadAccess = core.isCursorAccessGranted
             setProviderEnabled(.cursor, enabled)
@@ -330,6 +332,7 @@ struct SettingsView: View {
         case .claude: $showClaude
         case .codex: $showCodex
         case .cursor: $showCursor
+        case .antigravity: $showAntigravity
         }
     }
 
@@ -365,7 +368,9 @@ private struct ProviderRow: View {
     let moveDown: (() -> Void)?
 
     var body: some View {
-        let description = String(localized: "Uses the \(provider.officialApp) session on this Mac.")
+        let description = provider.asksItsCLI
+            ? String(localized: "Checks the usage limits with \(provider.officialApp) on this Mac.")
+            : String(localized: "Uses the \(provider.officialApp) session on this Mac.")
         SettingsRow(title: provider.name, logo: provider, description: description) {
             MoveButton(label: String(localized: "Move \(provider.name) Up"), systemImage: "chevron.up", action: moveUp)
             MoveButton(label: String(localized: "Move \(provider.name) Down"), systemImage: "chevron.down", action: moveDown)

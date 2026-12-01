@@ -579,6 +579,13 @@ private struct FailureMessage: View {
                 title: "Incompatible response",
                 detail: "\(provider.name) responded in a format \(Format.appName) doesn't recognize. Its service may have changed."
             )
+        case .cliNotFound:
+            Message(title: "CLI not found", detail: "Install \(provider.officialApp) and click Refresh.")
+        case .cliFailed:
+            Message(
+                title: "CLI error",
+                detail: "\(provider.officialApp) didn't report the usage limits. Check that it works in Terminal and click Refresh."
+            )
         case .incompatibleResetFormat:
             Message(
                 title: "Incompatible Cursor reset",
@@ -612,6 +619,7 @@ extension Provider {
         case .claude: "Claude"
         case .codex: "Codex"
         case .cursor: "Cursor"
+        case .antigravity: "Antigravity"
         }
     }
 
@@ -620,15 +628,24 @@ extension Provider {
         case .claude: .providerLogoClaude
         case .codex: .providerLogoCodex
         case .cursor: .providerLogoCursor
+        case .antigravity: .providerLogoAntigravity
         }
     }
 
-    /// The app whose session the card reuses.
+    /// Uzzy asks the provider's official CLI for the usage limits, rather
+    /// than reusing its session.
+    var asksItsCLI: Bool {
+        self == .antigravity
+    }
+
+    /// The app whose session the card reuses, or the official CLI Uzzy asks
+    /// for the usage limits.
     var officialApp: String {
         switch self {
         case .claude: "Claude Code"
         case .codex: "Codex CLI"
         case .cursor: "Cursor"
+        case .antigravity: "Antigravity CLI"
         }
     }
 }

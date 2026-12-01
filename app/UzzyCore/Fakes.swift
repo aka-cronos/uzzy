@@ -41,6 +41,7 @@ public actor SampleTransport: HTTPTransport {
         let body = switch request.url?.host {
         case "chatgpt.com": codexResponse
         case "api2.cursor.sh": request.url?.lastPathComponent == "GetPlanInfo" ? Samples.cursorPlanResponse : cursorResponse
+        case "antigravity": Samples.antigravityUsageResponse
         default: claudeResponse
         }
         return .response(HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: body))
@@ -204,7 +205,7 @@ public actor ControlledTransport: HTTPTransport {
     public private(set) var requests: [URLRequest] = []
     public var quotaRequests: [URLRequest] { requests.filter { !$0.isOptionalCreditRequest } }
     private var results: [Provider: HTTPResult] = [
-        .claude: .claudeSample, .codex: .codexSample, .cursor: .cursorSample,
+        .claude: .claudeSample, .codex: .codexSample, .cursor: .cursorSample, .antigravity: .antigravitySample,
     ]
     private var credits: [Provider: HTTPResult] = [:]
     private var profile: HTTPResult = .json("{}")
@@ -298,6 +299,7 @@ extension Provider {
         case "api.anthropic.com": self = .claude
         case "chatgpt.com": self = .codex
         case "api2.cursor.sh": self = .cursor
+        case "antigravity": self = .antigravity
         default: return nil
         }
     }
@@ -317,6 +319,11 @@ extension HTTPResult {
     /// The sample Cursor response, answered with a 200.
     public static let cursorSample = HTTPResult.response(
         HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: Samples.cursorUsageResponse)
+    )
+
+    /// Antigravity's sample `/usage` report, answered with a 200.
+    public static let antigravitySample = HTTPResult.response(
+        HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: Samples.antigravityUsageResponse)
     )
 
     /// A response of any provider, answered with a 200, with the given body.
