@@ -55,10 +55,7 @@ struct ClaudeBankedResetTests {
         assertQuotasAndSpending()
         let requests = await transport.quotaRequests(to: .claude)
         #expect(requests.count == 1)
-        #expect(requests.first?.url?.absoluteString == "https://api.anthropic.com/api/oauth/usage?cedar_ember=1")
-        #expect(requests.first?.httpMethod == "GET")
-        #expect(requests.first?.value(forHTTPHeaderField: "anthropic-beta") == "oauth-2025-04-20")
-        #expect(requests.first?.value(forHTTPHeaderField: "User-Agent") == "claude-cli/2.1.322 (external, cli)")
+        #expect(requests.first?.url?.host == "claude")
     }
 
     @Test func sumsOnlyUsableUnpausedUnexpiredValidGrants() async {

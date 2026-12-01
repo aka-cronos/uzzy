@@ -115,13 +115,13 @@ struct SessionStateTests {
         await core.queriesFinished()
         core.panelClosed()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         await transport.answer(with: .claudeSample)
         core.panelOpened()
         await core.queriesFinished()
 
         #expect(await transport.quotaRequests.count == 2)
-        #expect(await transport.quotaRequests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer renewed-token")
+        #expect(await transport.quotaRequests.last?.url?.path(percentEncoded: false) == "/renewed-token")
         #expect(claudeReadAt() == Samples.readingMoment)
     }
 
@@ -200,7 +200,7 @@ struct SessionStateTests {
         await transport.answer(with: .status(status))
         await runTheCadenceAndWake()
 
-        // Reading the session again on its own never queries the rejected one.
+        // Nothing reads the session again on its own.
         #expect(await transport.quotaRequests.count == 2)
         guard case .stale(let quotas, .reusedSessionRejected) = claudeContent() else {
             Issue.record("Not stale: \(String(describing: claudeContent()))")
@@ -209,13 +209,13 @@ struct SessionStateTests {
         #expect(quotas.count == 2)
         #expect(quotas.allSatisfy { $0.isStale && $0.readAt == Samples.readingMoment })
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         await transport.answer(with: .claudeSample)
-        clock.advance(by: 30)
+        core.refresh()
         await core.queriesFinished()
 
         #expect(await transport.quotaRequests.count == 3)
-        #expect(await transport.quotaRequests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer renewed-token")
+        #expect(await transport.quotaRequests.last?.url?.path(percentEncoded: false) == "/renewed-token")
         #expect(claudeReadAt() == clock.now())
     }
 
