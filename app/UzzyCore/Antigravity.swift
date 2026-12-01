@@ -30,11 +30,16 @@ enum Antigravity: ProviderAdapter, CLIQuery {
         )
     }
 
-    /// True once `agy` has printed its JSON report, so a lingering process
-    /// does not lose the usage already received.
+    /// True once `agy` has printed its JSON report, or an interactive login
+    /// prompt (when signed out, `agy -p` otherwise blocks for 60 seconds
+    /// waiting for an OAuth code). Stopping early keeps the output so
+    /// `answer(to:)` reports signed out instead of timed out.
     private static func hasCompleteReport(_ output: Data) -> Bool {
-        guard let report = try? JSONDecoder().decode(Report.self, from: output) else { return false }
-        return report.status != nil
+        if let report = try? JSONDecoder().decode(Report.self, from: output), report.status != nil {
+            return true
+        }
+        let text = String(decoding: output, as: UTF8.self).lowercased()
+        return text.contains("authentication required") || text.contains("waiting for authentication")
     }
 
     /// `agy`'s JSON report when it says `SUCCESS` and holds the command's

@@ -44,10 +44,13 @@ public actor ExecutableLocator: ExecutableLocating {
     }
 
     public func searchPath() async -> [String] {
-        (knownDirectories + (await shellDirectories())).uniqued()
+        (knownDirectories + (loginShellPath ?? [])).uniqued()
     }
 
-    /// `PATH`, then where CLIs are usually installed, in that order.
+    /// `PATH`, then where CLIs and interpreters are usually installed, in that
+    /// order. Keeping common locations here avoids launching a login shell
+    /// (which can read user dotfiles inside TCC-protected folders such as
+    /// `~/Documents`) when every CLI is already installed in a standard path.
     var knownDirectories: [String] {
         let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         let homePath = home.path(percentEncoded: false)
@@ -58,6 +61,12 @@ public actor ExecutableLocator: ExecutableLocating {
             "/opt/homebrew/bin",
             "/usr/local/bin",
             inHome(".local/bin"),
+            // Antigravity's standalone macOS installer places `agy` here.
+            inHome(".gemini/bin"),
+            inHome(".volta/bin"),
+            inHome(".fnm/current/bin"),
+            inHome("Library/pnpm"),
+            inHome(".bun/bin"),
         ]
         // mise and asdf keep shims, which pick each tool's version.
         directories.append(environment["MISE_DATA_DIR"].map { "\($0)/shims" } ?? inHome(".local/share/mise/shims"))

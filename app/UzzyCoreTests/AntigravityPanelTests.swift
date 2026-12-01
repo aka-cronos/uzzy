@@ -176,6 +176,7 @@ struct AntigravityPanelTests {
         #expect(command.arguments == ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"])
         #expect(command.input.isEmpty)
         #expect(command.isComplete?(Samples.antigravityUsageResponse) == true)
+        #expect(command.isComplete?(Data("Authentication required. Please visit the URL to log in:\n".utf8)) == true)
         #expect(command.isComplete?(Data("{\"status\":".utf8)) == false)
         #expect(command.searchPath == ["/usr/local/bin"])
     }

@@ -238,19 +238,19 @@ struct ExecutableLocatorTests {
         #expect(ExecutableLocator.path(in: "no markers") == [])
     }
 
-    @Test func searchPathIncludesLoginShellDirectoriesEvenWhenLocateFoundTheCLI() async throws {
+    @Test func agyInGeminiBinAndCommonInterpreterPathsAreFoundWithoutTheShell() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let cli = try install(name, in: home.appending(path: ".local/bin", directoryHint: .isDirectory))
-        let nodeBin = home.appending(path: ".volta/bin", directoryHint: .isDirectory).path(percentEncoded: false)
-        let printed = "__UZZY_PATH__/usr/bin:\(nodeBin)__UZZY_PATH__\n"
-        let runner = CountingRunner(output: printed)
+        let cli = try install(name, in: home.appending(path: ".gemini/bin", directoryHint: .isDirectory))
+        let runner = CountingRunner(output: "__UZZY_PATH__/custom/bin__UZZY_PATH__\n")
         let locator = ExecutableLocator(environment: ["PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh"], home: home, runner: runner)
 
         #expect(await locator.locate(name)?.resolvingSymlinksInPath() == cli.resolvingSymlinksInPath())
+        let searchPath = await locator.searchPath()
+        #expect(searchPath.contains(home.appending(path: ".gemini/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
+        #expect(searchPath.contains(home.appending(path: ".volta/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
+        #expect(searchPath.contains(home.appending(path: ".fnm/current/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
         #expect(await runner.runs == 0)
-        #expect(await locator.searchPath().contains(nodeBin))
-        #expect(await runner.runs == 1)
     }
 }
 
