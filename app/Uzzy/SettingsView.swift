@@ -14,6 +14,7 @@ struct SettingsView: View {
     let setProviderEnabled: @MainActor (Provider, Bool) -> Void
     let setProviderOrder: @MainActor ([Provider]) -> Void
     let setUpdateChecks: @MainActor (Bool) -> Void
+    let openOnboarding: @MainActor () -> Void
     /// The tab the window's toolbar selected.
     let navigation: SettingsNavigation
     /// Reports the tab and the height it lays out at, which the window takes.
@@ -221,6 +222,14 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                let title = String(localized: "Setup guide")
+                let description = String(localized: "Choose which providers to track and connect their official tools.")
+                SettingsRow(title: title, description: description) {
+                    Button("Open…", action: openOnboarding)
+                        .accessibilityHint(description)
+                }
             }
         }
     }

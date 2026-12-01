@@ -1,57 +1,57 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Credit balance": {
-      "comment": "Positive general prepaid balance, separate from monthly spending.",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saldo de créditos"
+    "Credit balance" : {
+      "comment" : "Positive general prepaid balance, separate from monthly spending.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saldo de créditos"
           }
         }
       }
     },
-    "Cloud session credits": {
-      "comment": "Restricted Claude cloud-session grant, separate from general prepaid balance.",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Créditos para sesiones en la nube"
+    "Cloud session credits" : {
+      "comment" : "Restricted Claude cloud-session grant, separate from general prepaid balance.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créditos para sesiones en la nube"
           }
         }
       }
     },
-    "%@ credits left": {
-      "comment": "Exact Codex credit quantity, not money.",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ créditos restantes"
+    "%@ credits left" : {
+      "comment" : "Exact Codex credit quantity, not money.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ créditos restantes"
           }
         }
       }
     },
-    "%@ of %@ left": {
-      "comment": "Remaining cloud-session money and original allowance.",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ de %2$@ restantes"
+    "%@ of %@ left" : {
+      "comment" : "Remaining cloud-session money and original allowance.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de %2$@ restantes"
           }
         }
       }
     },
-    "Expires %@, %@": {
-      "comment": "Exact local expiry date and time of cloud-session credit.",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vence %1$@, %2$@"
+    "Expires %@, %@" : {
+      "comment" : "Exact local expiry date and time of cloud-session credit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vence %1$@, %2$@"
           }
         }
       }
@@ -549,28 +549,6 @@
         }
       }
     },
-    "CLI error" : {
-      "comment" : "A provider's official CLI ran but didn't report the usage limits.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error de la CLI"
-          }
-        }
-      }
-    },
-    "CLI not found" : {
-      "comment" : "A provider's official CLI isn't installed.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI no encontrada"
-          }
-        }
-      }
-    },
     "Close Window" : {
       "comment" : "The main menu command that closes the front window or the panel.",
       "localizations" : {
@@ -721,17 +699,6 @@
         }
       }
     },
-    "Install %@ and click Refresh." : {
-      "comment" : "%@ is the official CLI, e.g. \"Antigravity CLI\".",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instala %@ y pulsa Actualizar."
-          }
-        }
-      }
-    },
     "Keychain access" : {
       "comment" : "Settings row under Cursor while Uzzy may read the key Cursor encrypts its session with.",
       "localizations" : {
@@ -813,16 +780,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay un dato válido."
-          }
-        }
-      }
-    },
-    "Not signed in" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sesión"
           }
         }
       }
@@ -957,17 +914,6 @@
         }
       }
     },
-    "Renew the session in %@ and click Refresh." : {
-      "comment" : "%@ is the official app.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renueva la sesión en %@ y pulsa Actualizar."
-          }
-        }
-      }
-    },
     "Reset pending confirmation" : {
       "comment" : "The reset passed and no new reading confirms it yet.",
       "localizations" : {
@@ -1076,16 +1022,6 @@
         }
       }
     },
-    "Session expired" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sesión vencida"
-          }
-        }
-      }
-    },
     "Settings" : {
       "comment" : "The Settings window title and the panel settings button label.",
       "localizations" : {
@@ -1123,17 +1059,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra cuánto has usado de cada límite o cuánto te queda hasta el reinicio."
-          }
-        }
-      }
-    },
-    "Sign in to %@ and click Refresh." : {
-      "comment" : "%@ is the official app.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicia sesión en %@ y pulsa Actualizar."
           }
         }
       }
@@ -1182,17 +1107,6 @@
         }
       }
     },
-    "The %@ session isn't from a subscription (e.g., it uses an API key). Sign in to %@ with your subscription and click Refresh." : {
-      "comment" : "Both %@ are the official app.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La sesión de %1$@ no es de una suscripción (p. ej., usa una clave de API). Inicia sesión con tu suscripción en %2$@ y pulsa Actualizar."
-          }
-        }
-      }
-    },
     "The cards follow the order of this list. A provider that's turned off has no card, and %@ doesn't read its session or check its usage limits." : {
       "comment" : "%@ is the app name.",
       "localizations" : {
@@ -1200,16 +1114,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El orden de la lista es el de las tarjetas. Un proveedor desactivado no tiene tarjeta, y %@ no lee su sesión ni consulta sus límites de uso."
-          }
-        }
-      }
-    },
-    "This session has no subscription usage limits" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta sesión no tiene límites de uso de suscripción"
           }
         }
       }
@@ -1252,16 +1156,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar %@"
-          }
-        }
-      }
-    },
-    "Turn on a provider in Settings to see its usage limits." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa un proveedor en Ajustes para ver sus límites de uso."
           }
         }
       }
@@ -1800,6 +1694,435 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En segundo plano, %@ reutiliza la última sesión que leyó al abrir el panel y nunca pide acceso al llavero. Si la sesión de un proveedor vence, sus consultas se pausan hasta que abras el panel."
+          }
+        }
+      }
+    },
+    "Step %lld of %lld" : {
+      "comment" : "Accessibility label for the onboarding step indicator.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Pick your AI tools" : {
+      "comment" : "Hero title of onboarding Step 1.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tus herramientas de IA"
+          }
+        }
+      }
+    },
+    "%@ reads your usage limits through each provider's official tool on this Mac. Choose the ones you use." : {
+      "comment" : "Subtitle of onboarding Step 1. %@ is the app's name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lee tus límites de uso a través de la herramienta oficial de cada proveedor en este Mac. Elige las que usas."
+          }
+        }
+      }
+    },
+    "Connect your providers" : {
+      "comment" : "Hero title of onboarding Step 2.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tus proveedores"
+          }
+        }
+      }
+    },
+    "Install or sign in to each tool below. %@ checks again automatically when you return to this window." : {
+      "comment" : "Subtitle of onboarding Step 2. %@ is the app's name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala o inicia sesión en cada herramienta. %@ vuelve a comprobar automáticamente cuando regresas a esta ventana."
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "comment" : "Primary button on onboarding Step 1.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "You can change this anytime in Settings." : {
+      "comment" : "Footnote under the Continue button on onboarding Step 1.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiar esto en cualquier momento en Ajustes."
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "comment" : "Secondary dismiss button on onboarding Step 1.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitir"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "comment" : "Back button on onboarding Step 2.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        }
+      }
+    },
+    "Check again" : {
+      "comment" : "Manual re-check button on onboarding Step 2.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "comment" : "Primary finish button on onboarding Step 2.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminar"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "comment" : "Status shown while checking a provider in onboarding.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
+          }
+        }
+      }
+    },
+    "Detected" : {
+      "comment" : "Status pill when a provider is installed on this Mac.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectado"
+          }
+        }
+      }
+    },
+    "Not installed" : {
+      "comment" : "Status pill when a provider is not installed on this Mac.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No instalado"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "comment" : "Status shown when a provider is connected and ready in onboarding.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Install" : {
+      "comment" : "Action button to open a provider's official installation page.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "comment" : "Action button to sign in to a provider's official tool.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "Action button to re-check a provider after a transient check failure in onboarding.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Opened the official download page in your browser." : {
+      "comment" : "Inline feedback in onboarding after clicking Install.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abrió la página oficial de descarga en tu navegador."
+          }
+        }
+      }
+    },
+    "Opened Terminal to sign in to %@." : {
+      "comment" : "Inline feedback in onboarding after opening Terminal for CLI sign-in. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abrió Terminal para iniciar sesión en %@."
+          }
+        }
+      }
+    },
+    "Opened Cursor. Sign in there, then come back here." : {
+      "comment" : "Inline feedback in onboarding after opening Cursor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abrió Cursor. Inicia sesión allí y vuelve aquí."
+          }
+        }
+      }
+    },
+    "Couldn't open %@" : {
+      "comment" : "Alert title when launching a provider's official tool fails. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir %@"
+          }
+        }
+      }
+    },
+    "Couldn't open %@. Open it manually to sign in." : {
+      "comment" : "Inline feedback in onboarding Step 2 when launching the tool fails. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir %@. Ábrelo manualmente para iniciar sesión."
+          }
+        }
+      }
+    },
+    "Turn on a provider in Settings or use the setup guide to get started." : {
+      "comment" : "Empty state description in the popover when no providers are enabled.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa un proveedor en Ajustes o usa la guía de configuración para empezar."
+          }
+        }
+      }
+    },
+    "Setup guide" : {
+      "comment" : "Button in the empty state and row title in Settings > Providers.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guía de configuración"
+          }
+        }
+      }
+    },
+    "Turn off" : {
+      "comment" : "Card action button to disable a provider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Sign in to %@" : {
+      "comment" : "Card title when a provider has no session. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en %@"
+          }
+        }
+      }
+    },
+    "%@ reads your %@ usage limits through %@. Sign in there and click Refresh." : {
+      "comment" : "Card detail when a CLI provider is not signed in. %1$@ is the app name, %2$@ is the provider name, %3$@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lee tus límites de uso de %2$@ a través de %3$@. Inicia sesión allí y pulsa Actualizar."
+          }
+        }
+      }
+    },
+    "Sign in to %@ on this Mac and click Refresh." : {
+      "comment" : "Card detail when Cursor has no session. %@ is the official app name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en %@ en este Mac y pulsa Actualizar."
+          }
+        }
+      }
+    },
+    "Sign in with a %@ subscription" : {
+      "comment" : "Card title when a session has no subscription usage limits. %@ is the provider name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con una suscripción de %@"
+          }
+        }
+      }
+    },
+    "The %@ session isn't from a subscription (for example, it uses an API key). Sign in with your subscription and click Refresh." : {
+      "comment" : "Card detail when a session has no subscription usage limits. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión de %@ no es de una suscripción (por ejemplo, usa una clave de API). Inicia sesión con tu suscripción y pulsa Actualizar."
+          }
+        }
+      }
+    },
+    "Sign in to %@ again" : {
+      "comment" : "Card title when a provider session has expired. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión en %@"
+          }
+        }
+      }
+    },
+    "Your %@ session expired. Sign in again and click Refresh." : {
+      "comment" : "Card detail when a provider session has expired. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sesión de %@ expiró. Vuelve a iniciar sesión y pulsa Actualizar."
+          }
+        }
+      }
+    },
+    "Install %@" : {
+      "comment" : "Card title when a provider's official CLI is not installed. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala %@"
+          }
+        }
+      }
+    },
+    "%@ reads your %@ usage limits through %@. Install it and click Refresh." : {
+      "comment" : "Card detail when a provider's official CLI is not installed. %1$@ is the app name, %2$@ is the provider name, %3$@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lee tus límites de uso de %2$@ a través de %3$@. Instálalo y pulsa Actualizar."
+          }
+        }
+      }
+    },
+    "Couldn't read %@" : {
+      "comment" : "Card title when a provider's official CLI failed to report usage limits. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer %@"
+          }
+        }
+      }
+    },
+    "Choose which providers to track and connect their official tools." : {
+      "comment" : "Description of the Setup guide row in Settings > Providers.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué proveedores seguir y conecta sus herramientas oficiales."
+          }
+        }
+      }
+    },
+    "Open…" : {
+      "comment" : "Button on the Setup guide row in Settings > Providers.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir…"
+          }
+        }
+      }
+    },
+    "Open %@ manually to sign in, then click Refresh." : {
+      "comment" : "Alert detail when launching a provider's official tool fails from the popover. %@ is the official tool name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre %@ manualmente para iniciar sesión y luego pulsa Actualizar."
           }
         }
       }

@@ -43,7 +43,11 @@ struct ScenarioPanel: View {
     let updates: UpdateChecker
     let bounds: PanelBounds
     let openSettings: () -> Void
+    let openOnboarding: () -> Void
     let downloadUpdate: () -> Void
+    let installProvider: (Provider) -> Void
+    let signInProvider: (Provider) -> Void
+    let turnOffProvider: (Provider) -> Void
     let choose: @MainActor (Scenario?) -> Void
     @State private var barHeight: CGFloat = 0
 
@@ -71,7 +75,18 @@ struct ScenarioPanel: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { barHeight = $0 }
-            PanelView(core: scenarios.core, updates: updates, bounds: bounds, heightAbove: barHeight, openSettings: openSettings, downloadUpdate: downloadUpdate)
+            PanelView(
+                core: scenarios.core,
+                updates: updates,
+                bounds: bounds,
+                heightAbove: barHeight,
+                openSettings: openSettings,
+                openOnboarding: openOnboarding,
+                downloadUpdate: downloadUpdate,
+                installProvider: installProvider,
+                signInProvider: signInProvider,
+                turnOffProvider: turnOffProvider
+            )
                 .id(ObjectIdentifier(scenarios.core))
         }
         .frame(width: PanelLayout.width, alignment: .top)

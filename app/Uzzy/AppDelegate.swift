@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
         cursorSessionReader: CursorSessionReader(consent: AppDelegate.cursorAccess),
         antigravitySessionReader: CLISessionReader(executableName: "agy", locator: AppDelegate.cliLocator),
         cursorAccess: AppDelegate.cursorAccess,
+        cliLocator: AppDelegate.cliLocator,
         transport: AppDelegate.transport,
         clock: SystemClock(),
         initialMagnitude: QuotaMagnitude(
@@ -35,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
         initialBackgroundRefresh: NotificationPreferences.backgroundRefresh(in: .standard),
         initialAlerts: NotificationPreferences.alerts(in: .standard)
     )
+    private let providerActions = ProviderActionHandler(locator: AppDelegate.cliLocator)
     /// Created at launch so a click on a notification reaches it, but it
     /// asks for permission only when an alert is turned on in Settings.
     private let notifier = Notifier()
@@ -60,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
     /// Created on first use and kept after closing, so a reopened Settings
     /// shows the tab it was closed on.
     private var settingsWindow: SettingsWindowController?
+    /// Created on first use for first-run onboarding and Settings -> Setup guide.
+    private var onboardingWindow: OnboardingWindowController?
     #if DEBUG
     private lazy var scenarios = ScenarioSwitch(realCore: realCore)
     #endif
@@ -85,20 +89,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
         let popover = NSPopover()
         self.popover = popover
         #if DEBUG
-        let content = PanelHostingController(rootView: ScenarioPanel(scenarios: scenarios, updates: updates, bounds: panelBounds, openSettings: { [weak self] in
-            self?.showSettings(nil)
-        }, downloadUpdate: { [weak self] in
-            self?.downloadUpdate()
-        }) { [weak self] scenario in
+        let content = PanelHostingController(rootView: ScenarioPanel(
+            scenarios: scenarios,
+            updates: updates,
+            bounds: panelBounds,
+            openSettings: { [weak self] in
+                self?.showSettings(nil)
+            },
+            openOnboarding: { [weak self] in
+                self?.showOnboarding()
+            },
+            downloadUpdate: { [weak self] in
+                self?.downloadUpdate()
+            },
+            installProvider: { [weak self] provider in
+                self?.installProvider(provider)
+            },
+            signInProvider: { [weak self] provider in
+                self?.signInProvider(provider)
+            },
+            turnOffProvider: { [weak self] provider in
+                self?.turnOffProvider(provider)
+            }
+        ) { [weak self] scenario in
             guard let self else { return }
             Task { await self.scenarios.show(scenario, panelIsOpen: self.popover?.isShown == true) }
         })
         #else
-        let content = PanelHostingController(rootView: PanelView(core: realCore, updates: updates, bounds: panelBounds, openSettings: { [weak self] in
-            self?.showSettings(nil)
-        }, downloadUpdate: { [weak self] in
-            self?.downloadUpdate()
-        }))
+        let content = PanelHostingController(rootView: PanelView(
+            core: realCore,
+            updates: updates,
+            bounds: panelBounds,
+            openSettings: { [weak self] in
+                self?.showSettings(nil)
+            },
+            openOnboarding: { [weak self] in
+                self?.showOnboarding()
+            },
+            downloadUpdate: { [weak self] in
+                self?.downloadUpdate()
+            },
+            installProvider: { [weak self] provider in
+                self?.installProvider(provider)
+            },
+            signInProvider: { [weak self] provider in
+                self?.signInProvider(provider)
+            },
+            turnOffProvider: { [weak self] provider in
+                self?.turnOffProvider(provider)
+            }
+        ))
         #endif
         content.sizingOptions = .preferredContentSize
         popover.contentViewController = content
@@ -165,11 +205,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
             openPanel()
         }
 
+        var launchedWithScenario = false
         #if DEBUG
         // `-scenario <id>` opens the panel on that scenario, e.g. `-scenario stale`.
         // The icon waits for it, so the real accounts are never read.
         if let id = UserDefaults.standard.string(forKey: "scenario"),
            let scenario = Scenario.all.first(where: { $0.id == id }) {
+            launchedWithScenario = true
             item.button?.isEnabled = false
             Task {
                 await scenarios.show(scenario, panelIsOpen: false)
@@ -181,9 +223,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
             }
         }
         #endif
+
+        let forceOnboarding: Bool
+        #if DEBUG
+        forceOnboarding = UserDefaults.standard.bool(forKey: "onboarding")
+        #else
+        forceOnboarding = false
+        #endif
+
+        if !launchedWithScenario, forceOnboarding || !OnboardingPreferences.isCompleted(in: .standard) {
+            showOnboarding()
+        }
     }
 
-    #if DEBUG
     /// The menu bar places the icon over the first moments after launch. Until
     /// then its window is empty or off screen, and a popover shown from it
     /// never appears, or appears in a corner of the screen. Placed means on a
@@ -198,7 +250,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
             lastFrame = frame
         }
     }
-    #endif
 
     /// The real accounts may refresh in the background while a debug
     /// scenario is shown, so both learn of the wake.
@@ -335,6 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
                     setProviderEnabled: { [weak self] provider, enabled in self?.setProviderEnabled(enabled, for: provider) },
                     setProviderOrder: { [weak self] order in self?.setProviderOrder(order) },
                     setUpdateChecks: { [weak self] enabled in self?.updates.setEnabled(enabled) },
+                    openOnboarding: { [weak self] in self?.showOnboarding() },
                     navigation: navigation,
                     heightChanged: heightChanged
                 )
@@ -347,6 +399,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.window?.makeKeyAndOrderFront(nil)
         closePanel()
+    }
+
+    /// Opens the two-step onboarding window, creating it on first use.
+    private func showOnboarding() {
+        if onboardingWindow == nil {
+            let model = OnboardingModel(
+                core: realCore,
+                actions: providerActions,
+                defaults: .standard,
+                applyEnabledProviders: { [weak self] enabled in
+                    self?.applyEnabledProviders(enabled)
+                },
+                onComplete: { [weak self] alreadyClosing in
+                    guard let self else { return }
+                    if !alreadyClosing, self.onboardingWindow?.window?.isVisible == true {
+                        self.onboardingWindow?.window?.close()
+                    }
+                    Task { @MainActor in
+                        await self.statusItemPlaced()
+                        if self.popover?.isShown != true {
+                            self.openPanel()
+                        }
+                    }
+                }
+            )
+            onboardingWindow = OnboardingWindowController(model: model)
+        }
+        onboardingWindow?.present()
+        closePanel()
+    }
+
+    private func installProvider(_ provider: Provider) {
+        providerActions.install(provider)
+        closePanel()
+    }
+
+    private func signInProvider(_ provider: Provider) {
+        closePanel()
+        Task {
+            let outcome = await providerActions.signIn(provider)
+            if outcome == .failed {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Couldn't open \(provider.officialApp)")
+                alert.informativeText = String(localized: "Open \(provider.officialApp) manually to sign in, then click Refresh.")
+                alert.runModal()
+            }
+        }
+    }
+
+    private func turnOffProvider(_ provider: Provider) {
+        ProviderPreferences.setEnabled(false, for: provider, in: .standard)
+        setProviderEnabled(false, for: provider)
+    }
+
+    private func applyEnabledProviders(_ enabled: Set<Provider>) {
+        for provider in Provider.allCases {
+            setProviderEnabled(enabled.contains(provider), for: provider)
+        }
     }
 
     /// Hands the latest `Uzzy.dmg` to the browser, which downloads it, and
