@@ -40,7 +40,9 @@ struct ProcessRunnerTests {
             return
         }
         let printed = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .newlines)
-        #expect(URL(filePath: printed).resolvingSymlinksInPath() == directory.resolvingSymlinksInPath())
+        // `pwd` prints the directory without the trailing slash a URL keeps.
+        let expected = directory.resolvingSymlinksInPath().path(percentEncoded: false)
+        #expect(URL(filePath: printed).resolvingSymlinksInPath().path(percentEncoded: false) + "/" == expected)
     }
 
     @Test func theSearchPathComesFirstOnPATH() async {

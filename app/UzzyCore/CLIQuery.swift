@@ -125,7 +125,10 @@ public struct CLITransport: HTTPTransport {
         // The CLI may have been removed since its session was read.
         guard path != "/", FileManager.default.isExecutableFile(atPath: path) else { return .failure(.cliNotFound) }
         let executable = URL(filePath: path)
-        let searchPath = [executable.deletingLastPathComponent().path(percentEncoded: false)] + (await locator.searchPath())
+        let directory = executable.deletingLastPathComponent().path(percentEncoded: false)
+        // `PATH` entries go without a trailing slash, as shells write them.
+        let searchPath = [directory.count > 1 && directory.hasSuffix("/") ? String(directory.dropLast()) : directory]
+            + (await locator.searchPath())
         return cli.answer(to: await runner.run(cli.command(executable: executable, searchPath: searchPath)))
     }
 }
