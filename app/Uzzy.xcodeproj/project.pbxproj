@@ -58,6 +58,8 @@
 				Format.swift,
 				Localizable.xcstrings,
 				MainMenu.swift,
+				OnboardingPreferences.swift,
+				ProviderPreferences.swift,
 			);
 			target = A10000000000000000000012 /* UzzyCoreTests */;
 		};

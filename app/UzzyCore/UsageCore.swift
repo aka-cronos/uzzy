@@ -64,6 +64,7 @@ public final class UsageCore {
 
     private let clock: any WallClock
     private let cursorAccess: any AccessConsent
+    private let cliLocator: (any ExecutableLocating)?
 
     /// The user let the app read the key Cursor encrypts its session with.
     public private(set) var isCursorAccessGranted: Bool
@@ -74,6 +75,7 @@ public final class UsageCore {
         cursorSessionReader: any SessionReader,
         antigravitySessionReader: any SessionReader,
         cursorAccess: any AccessConsent = MemoryAccessConsent(),
+        cliLocator: (any ExecutableLocating)? = nil,
         transport: any HTTPTransport,
         clock: any WallClock,
         log: any EventLog = SystemLog(),
@@ -88,6 +90,7 @@ public final class UsageCore {
         alerts = initialAlerts
         tracker = AlertTracker(threshold: initialAlerts.threshold)
         self.cursorAccess = cursorAccess
+        self.cliLocator = cliLocator
         magnitude = initialMagnitude
         order = Provider.order(completing: initialOrder)
         providers = [
@@ -207,10 +210,27 @@ public final class UsageCore {
         providers.forEach { $0.panelOpened() }
     }
 
-    /// The Actualizar button: reads the sessions and queries even when the
-    /// readings are fresh or the sessions were rejected.
+    /// The Actualizar button: invalidates the CLI locator cache, reads the
+    /// sessions and queries even when the readings are fresh or the sessions
+    /// were rejected.
     public func refresh() {
+        cliLocator?.invalidateCache()
         providers.forEach { $0.refresh() }
+    }
+
+    /// Invalidates the CLI locator cache and refreshes only the requested
+    /// enabled providers, e.g. pending providers during onboarding.
+    public func refresh(_ targetProviders: Set<Provider>) {
+        guard !targetProviders.isEmpty else { return }
+        cliLocator?.invalidateCache()
+        for provider in providers where targetProviders.contains(provider.provider) {
+            provider.refresh()
+        }
+    }
+
+    /// Whether a query is currently in flight for `provider`.
+    public func isQuerying(_ provider: Provider) -> Bool {
+        refresh(of: provider)?.isQuerying ?? false
     }
 
     /// Queries on waking from sleep while the panel is open, or background

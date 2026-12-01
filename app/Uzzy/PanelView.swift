@@ -25,8 +25,12 @@ struct PanelView: View {
     /// Taken by views above the panel in the same popover.
     var heightAbove: CGFloat = 0
     let openSettings: () -> Void
+    let openOnboarding: () -> Void
     /// Opens the download of the latest version in the browser.
     let downloadUpdate: () -> Void
+    let installProvider: (Provider) -> Void
+    let signInProvider: (Provider) -> Void
+    let turnOffProvider: (Provider) -> Void
     @AppStorage("displayMagnitude") private var selectedMagnitude: QuotaMagnitude = .used
     @State private var headerHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
@@ -54,10 +58,14 @@ struct PanelView: View {
             if core.state.cards.isEmpty {
                 VStack(spacing: 10) {
                     Text("No active providers").font(.headline)
-                    Text("Turn on a provider in Settings to see its usage limits.")
+                    Text("Turn on a provider in Settings or use the setup guide to get started.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Button("Open Settings", action: openSettings)
+                    HStack(spacing: 8) {
+                        Button("Setup guide", action: openOnboarding)
+                            .buttonStyle(.borderedProminent)
+                        Button("Open Settings", action: openSettings)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
@@ -68,7 +76,15 @@ struct PanelView: View {
                     TimelineView(.everyMinute) { _ in
                         VStack(spacing: 0) {
                             ForEach(core.state.cards, id: \.provider) { card in
-                                CardView(card: card, magnitude: core.state.magnitude, now: core.now(), allowCursorAccess: core.allowCursorAccess)
+                                CardView(
+                                    card: card,
+                                    magnitude: core.state.magnitude,
+                                    now: core.now(),
+                                    allowCursorAccess: core.allowCursorAccess,
+                                    install: { installProvider(card.provider) },
+                                    signIn: { signInProvider(card.provider) },
+                                    turnOff: { turnOffProvider(card.provider) }
+                                )
                                 if card.provider != core.state.cards.last?.provider {
                                     Divider()
                                 }
@@ -152,6 +168,9 @@ private struct CardView: View {
     let magnitude: QuotaMagnitude
     let now: Date
     let allowCursorAccess: () -> Void
+    let install: () -> Void
+    let signIn: () -> Void
+    let turnOff: () -> Void
     @AppStorage("showBankedResets") private var showBankedResets = true
 
     private var lastReadAt: Date? {
@@ -195,14 +214,28 @@ private struct CardView: View {
                     detail: "The \(card.provider.officialApp) session belongs to another account. The previous account's figures were cleared."
                 )
             case .failed(.sessionNeedsAccess):
-                AccessRequest(allow: allowCursorAccess)
+                AccessRequest(allow: allowCursorAccess, turnOff: turnOff)
             case .failed(let failure):
-                FailureMessage(failure: failure, provider: card.provider, now: now)
+                FailureMessage(
+                    failure: failure,
+                    provider: card.provider,
+                    now: now,
+                    install: install,
+                    signIn: signIn,
+                    turnOff: turnOff
+                )
             case .quotas(let quotas):
                 QuotasView(quotas: quotas, magnitude: magnitude, now: now)
             case .stale(let quotas, let failure):
                 // Why the figures below could not be refreshed.
-                FailureMessage(failure: failure, provider: card.provider, now: now)
+                FailureMessage(
+                    failure: failure,
+                    provider: card.provider,
+                    now: now,
+                    install: install,
+                    signIn: signIn,
+                    turnOff: turnOff
+                )
                 QuotasView(quotas: quotas, magnitude: magnitude, now: now)
             }
             if let credit = card.creditBalance {
@@ -468,6 +501,7 @@ private struct Message: View {
 /// until the user allows it.
 private struct AccessRequest: View {
     let allow: () -> Void
+    let turnOff: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -475,9 +509,14 @@ private struct AccessRequest: View {
                 title: "Allow access to the Cursor session",
                 detail: "Cursor encrypts its session with a key in your keychain. The same key protects Cursor's other secrets, such as its MCP sign-ins. \(Format.appName) uses it only to read the session, and macOS may ask you to allow it."
             )
-            Button("Allow Access", action: allow)
-                .controlSize(.small)
-                .help("Lets \(Format.appName) read the key Cursor encrypts its session with. You can revoke it in Settings.")
+            HStack(spacing: 8) {
+                Button("Allow Access", action: allow)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .help("Lets \(Format.appName) read the key Cursor encrypts its session with. You can revoke it in Settings.")
+                Button("Turn off", action: turnOff)
+                    .controlSize(.small)
+            }
         }
     }
 }
@@ -487,16 +526,43 @@ private struct FailureMessage: View {
     let failure: Failure
     let provider: Provider
     let now: Date
+    let install: () -> Void
+    let signIn: () -> Void
+    let turnOff: () -> Void
 
     var body: some View {
         switch failure {
         case .noSession:
-            Message(title: "Not signed in", detail: "Sign in to \(provider.officialApp) and click Refresh.")
+            VStack(alignment: .leading, spacing: 10) {
+                if provider.asksItsCLI {
+                    Message(
+                        title: "Sign in to \(provider.officialApp)",
+                        detail: "\(Format.appName) reads your \(provider.name) usage limits through \(provider.officialApp). Sign in there and click Refresh."
+                    )
+                } else {
+                    Message(
+                        title: "Sign in to \(provider.officialApp)",
+                        detail: "Sign in to \(provider.officialApp) on this Mac and click Refresh."
+                    )
+                }
+                HStack(spacing: 8) {
+                    Button("Sign in", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    Button("Turn off", action: turnOff)
+                        .controlSize(.small)
+                }
+            }
         case .sessionWithoutSubscriptionQuotas:
-            Message(
-                title: "This session has no subscription usage limits",
-                detail: "The \(provider.officialApp) session isn't from a subscription (e.g., it uses an API key). Sign in to \(provider.officialApp) with your subscription and click Refresh."
-            )
+            VStack(alignment: .leading, spacing: 10) {
+                Message(
+                    title: "Sign in with a \(provider.name) subscription",
+                    detail: "The \(provider.officialApp) session isn't from a subscription (for example, it uses an API key). Sign in with your subscription and click Refresh."
+                )
+                Button("Sign in", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
         case .sessionAccessDenied:
             Message(
                 title: "No access to the session",
@@ -532,7 +598,15 @@ private struct FailureMessage: View {
                 detail: "The \(provider.officialApp) session is in a format \(Format.appName) doesn't recognize."
             )
         case .sessionExpired:
-            Message(title: "Session expired", detail: "Renew the session in \(provider.officialApp) and click Refresh.")
+            VStack(alignment: .leading, spacing: 10) {
+                Message(
+                    title: "Sign in to \(provider.officialApp) again",
+                    detail: "Your \(provider.officialApp) session expired. Sign in again and click Refresh."
+                )
+                Button("Sign in", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
         case .accessRefused:
             Message(
                 title: "Access refused",
@@ -564,10 +638,22 @@ private struct FailureMessage: View {
                 detail: "\(provider.name) responded in a format \(Format.appName) doesn't recognize. Its service may have changed."
             )
         case .cliNotFound:
-            Message(title: "CLI not found", detail: "Install \(provider.officialApp) and click Refresh.")
+            VStack(alignment: .leading, spacing: 10) {
+                Message(
+                    title: "Install \(provider.officialApp)",
+                    detail: "\(Format.appName) reads your \(provider.name) usage limits through \(provider.officialApp). Install it and click Refresh."
+                )
+                HStack(spacing: 8) {
+                    Button("Install", action: install)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    Button("Turn off", action: turnOff)
+                        .controlSize(.small)
+                }
+            }
         case .cliFailed:
             Message(
-                title: "CLI error",
+                title: "Couldn't read \(provider.officialApp)",
                 detail: "\(provider.officialApp) didn't report the usage limits. Check that it works in Terminal and click Refresh."
             )
         case .incompatibleResetFormat:
@@ -584,13 +670,14 @@ private struct FailureMessage: View {
 /// contrast in light and dark. Decorative: the name next to it is the label.
 struct ProviderLogo: View {
     let provider: Provider
+    var size: CGFloat = 14
 
     var body: some View {
         Image(provider.logo)
             .resizable()
             .scaledToFit()
             // A square box, so the names line up whatever the mark's shape.
-            .frame(width: 14, height: 14)
+            .frame(width: size, height: size)
             // Sits on the text's descender line, centered on its lowercase.
             .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2.5 }
             .accessibilityHidden(true)

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Finds the official CLIs Uzzy asks for the usage limits.
 public protocol ExecutableLocating: Sendable {
@@ -8,6 +9,13 @@ public protocol ExecutableLocating: Sendable {
     /// The directories a CLI's own `PATH` starts with, so one installed as a
     /// script finds its interpreter, e.g. `node`.
     func searchPath() async -> [String]
+    /// Clears any cached lookup state so newly installed CLIs are found on the
+    /// next check without restarting the app.
+    nonisolated func invalidateCache()
+}
+
+public extension ExecutableLocating {
+    nonisolated func invalidateCache() {}
 }
 
 /// Looks for CLIs where people install them on a Mac. An app opened from the
@@ -27,6 +35,10 @@ public actor ExecutableLocator: ExecutableLocating {
     private let runner: any CommandRunning
     /// The login shell's `PATH` once read; empty when it could not be.
     private var loginShellPath: [String]?
+    /// Bumped synchronously when the cache is invalidated so the next miss
+    /// re-reads the login shell's `PATH`.
+    private let cacheGeneration = Mutex(0)
+    private var cachedPathGeneration = -1
 
     public init(
         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -36,6 +48,10 @@ public actor ExecutableLocator: ExecutableLocating {
         self.environment = environment
         self.home = home
         self.runner = runner
+    }
+
+    public nonisolated func invalidateCache() {
+        cacheGeneration.withLock { $0 &+= 1 }
     }
 
     public func locate(_ name: String) async -> URL? {
@@ -81,10 +97,11 @@ public actor ExecutableLocator: ExecutableLocating {
         return directories.filter { !$0.isEmpty && $0 != homePath }.uniqued()
     }
 
-    /// The login shell's `PATH`, read once: its startup files may add the
-    /// directories of tools installed in other ways.
+    /// The login shell's `PATH`, read once per cache generation: its startup
+    /// files may add the directories of tools installed in other ways.
     private func shellDirectories() async -> [String] {
-        if let loginShellPath { return loginShellPath }
+        let generation = cacheGeneration.withLock { $0 }
+        if let loginShellPath, cachedPathGeneration == generation { return loginShellPath }
         let shell = environment["SHELL"].flatMap { $0.isEmpty ? nil : $0 } ?? "/bin/zsh"
         let script = #"printf '\n\#(Self.marker)%s\#(Self.marker)\n' "$PATH""#
         let result = await runner.run(Command(
@@ -97,6 +114,7 @@ public actor ExecutableLocator: ExecutableLocating {
             directories = Self.path(in: String(decoding: output, as: UTF8.self))
         }
         loginShellPath = directories
+        cachedPathGeneration = generation
         return directories
     }
 

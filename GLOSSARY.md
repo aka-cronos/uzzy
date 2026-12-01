@@ -52,7 +52,7 @@ The sign-in an official app keeps on this Mac. For Claude, Codex and Antigravity
 _Avoid_: Login, account (the account is the identity behind a session), the 5-hour quota period.
 
 **Official CLI**:
-A provider's own command-line tool that Uzzy asks for the usage limits: Claude Code (`claude`), Codex CLI (`codex`) and the Antigravity CLI (`agy`). Uzzy runs it briefly in a mode that starts no chat and uses no tokens, reads the usage report it prints, and stops it; the CLI keeps and renews its own sign-in. It can be missing (not installed where Uzzy looks), signed out, or fail. In Spanish and English copy it is «CLI».
+A provider's own command-line tool that Uzzy asks for the usage limits: Claude Code (`claude`), Codex CLI (`codex`) and the Antigravity CLI (`agy`). Uzzy runs it briefly in a mode that starts no chat and uses no tokens, reads the usage report it prints, and stops it; the CLI keeps and renews its own sign-in. It can be missing (not installed where Uzzy looks), signed out, or fail. In Spanish and English UI copy, name the official tool directly (Claude Code, Codex CLI, Antigravity CLI) rather than using «CLI» on its own.
 _Avoid_: Daemon, server, API (the CLI is not called over the network by Uzzy); «session» for the CLI itself.
 
 **Account**:
