@@ -4,7 +4,7 @@ export const DOWNLOAD_URL =
 export const REPO_URL = "https://github.com/aka-cronos/uzzy";
 export const MAKER = "akacronos";
 export const X_URL = `https://x.com/${MAKER}`;
-export const VERSION = "0.6.2";
+export const VERSION = "0.7.0";
 export const REQUIREMENTS = "macOS 27 · Apple Silicon";
 
 export const hero = {
@@ -96,8 +96,8 @@ export const settingsTabs: {
     label: "Providers",
     image: "/settings-providers.png",
     width: 592,
-    height: 487,
-    alt: "Uzzy Settings, Providers tab: Claude, Codex and Cursor with Keychain access revoke control, buttons to reorder them and a switch to turn each one on or off.",
+    height: 540,
+    alt: "Uzzy Settings, Providers tab: Claude, Codex, Cursor and Antigravity with Keychain access revoke control, buttons to reorder them and a switch to turn each one on or off.",
     items: [
       {
         title: "Only the tools you use",
