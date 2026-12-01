@@ -95,7 +95,11 @@ enum Codex: ProviderAdapter, CLIQuery {
         // A named limit may arrive in several entries, so its windows are
         // gathered by name before they are read.
         var namedWindows: [String: [Window]] = [:]
-        for (id, limit) in response.rateLimitsByLimitId ?? [:] where id != mainID {
+        // A map has no order: its ids are sorted, so copies are always read
+        // in the same order.
+        let byID = response.rateLimitsByLimitId ?? [:]
+        for id in byID.keys.sorted() where id != mainID {
+            guard let limit = byID[id] else { continue }
             namedWindows[limit.limitName ?? id, default: []].append(contentsOf: limit.windows)
         }
         let limits = namedWindows.keys.sorted().flatMap { name in
