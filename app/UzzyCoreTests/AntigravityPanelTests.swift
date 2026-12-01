@@ -187,6 +187,13 @@ struct AntigravityPanelTests {
         #expect(Antigravity.answer(to: finished(output)) == .json(Samples.antigravityUsageResponse))
     }
 
+    @Test func anInteractiveAuthPromptWithTimeoutTextReportsNotSignedIn() {
+        let prompt = "Authentication required. Please visit the URL to log in:\nWaiting for authentication (timeout 60s)...\n"
+
+        #expect(Antigravity.answer(to: finished("", status: SIGTERM, errorOutput: prompt)) == .failure(.noSession))
+        #expect(Antigravity.answer(to: finished(prompt, status: SIGTERM)) == .failure(.noSession))
+    }
+
     @Test(arguments: [
         (#"{"status": "ERROR", "response": "You are not logged in. Run agy to sign in."}"#, Int32(1), "", HTTPResult.failure(.noSession)),
         (#"{"status": "ERROR", "error": "network is unreachable"}"#, 1, "", .networkError),

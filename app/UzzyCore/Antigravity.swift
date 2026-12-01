@@ -53,6 +53,9 @@ enum Antigravity: ProviderAdapter, CLIQuery {
         guard case .finished(let status, let output, let errorOutput) = result else {
             return CLIQueries.answer(toUnfinished: result)
         }
+        if hasAuthPrompt(output) || hasAuthPrompt(errorOutput) {
+            return .failure(.noSession)
+        }
         guard let report = try? JSONDecoder().decode(Report.self, from: output) else {
             // Output that is not a report: a failure if `agy` says so,
             // otherwise a format Uzzy does not know.
