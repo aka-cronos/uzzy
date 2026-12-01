@@ -253,7 +253,8 @@ struct ScenarioTests {
             .fiveHours, .weekly, .limit("Sonnet", .weekly), .limit("Opus", .weekly),
             .limit(longNames[0], .weekly), .limit(longNames[1], .weekly),
         ])
-        let codexLimits = (["Sample-Model"] + longNames).flatMap {
+        // The app server sends its other limits as a map, so they go by name.
+        let codexLimits = (["Sample-Model"] + longNames).sorted().flatMap {
             [QuotaPeriod.limit($0, .fiveHours), .limit($0, .weekly)]
         }
         #expect(quotas(cards[.codex]).map(\.period) == [.fiveHours, .weekly] + codexLimits)
