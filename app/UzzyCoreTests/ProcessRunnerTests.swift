@@ -83,6 +83,22 @@ struct ProcessRunnerTests {
         #expect(ContinuousClock.now - start < .seconds(5))
     }
 
+    @Test func aTimeoutKeepsCompleteOutputOfALingeringCommand() async {
+        let command = sh(
+            #"echo '{"status":"SUCCESS"}'; sleep 30"#,
+            isComplete: { String(decoding: $0, as: UTF8.self).contains("SUCCESS") },
+            timeout: .milliseconds(500)
+        )
+
+        let result = await ProcessRunner().run(command)
+
+        guard case .finished(_, let output, _) = result else {
+            Issue.record("Expected finished with output, got \(result)")
+            return
+        }
+        #expect(String(decoding: output, as: UTF8.self).contains("SUCCESS"))
+    }
+
     @Test func tooMuchOutputIsDroppedAndTheCommandStopped() async {
         let result = await ProcessRunner().run(sh("yes"))
 
@@ -208,5 +224,29 @@ struct ExecutableLocatorTests {
     @Test func theShellsPATHIsReadBetweenTheMarkers() {
         #expect(ExecutableLocator.path(in: "noise\n__UZZY_PATH__/a/bin:/b/bin__UZZY_PATH__\n") == ["/a/bin", "/b/bin"])
         #expect(ExecutableLocator.path(in: "no markers") == [])
+    }
+
+    @Test func searchPathIncludesLoginShellDirectoriesEvenWhenLocateFoundTheCLI() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let cli = try install(name, in: home.appending(path: ".local/bin", directoryHint: .isDirectory))
+        let nodeBin = home.appending(path: ".volta/bin", directoryHint: .isDirectory).path(percentEncoded: false)
+        let printed = "__UZZY_PATH__/usr/bin:\(nodeBin)__UZZY_PATH__\n"
+        let runner = CountingRunner(output: printed)
+        let locator = ExecutableLocator(environment: ["PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh"], home: home, runner: runner)
+
+        #expect(await locator.locate(name)?.resolvingSymlinksInPath() == cli.resolvingSymlinksInPath())
+        #expect(await runner.runs == 0)
+        #expect(await locator.searchPath().contains(nodeBin))
+        #expect(await runner.runs == 1)
+    }
+}
+
+struct CLIQueryFailureTests {
+    @Test func networkAndTLSErrorsMentioningAuthStillRetry() {
+        #expect(CLIQueries.failure(in: "TLS certificate error during authentication") == .networkError)
+        #expect(CLIQueries.failure(in: "Could not resolve host login.example.com") == .networkError)
+        #expect(CLIQueries.failure(in: "Request timed out waiting for authentication") == .timeout)
+        #expect(CLIQueries.failure(in: "Not logged in. Please sign in again.") == .failure(.noSession))
     }
 }

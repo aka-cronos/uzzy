@@ -35,21 +35,24 @@ enum CLIQueries {
         return URLRequest(url: components.url ?? URL(string: "\(scheme)://\(cli.host)/")!)
     }
 
-    /// Why a CLI that failed gave no usage, from what it printed: signed
-    /// out, offline, timed out, or a failure Uzzy cannot tell apart.
+    /// Why a CLI that failed gave no usage, from what it printed: offline,
+    /// timed out, signed out, or a failure Uzzy cannot tell apart. Network
+    /// and timeout phrases are checked first so a transport error that names
+    /// a login host or mentions authentication still retries.
     static func failure(in text: String) -> HTTPResult {
         let text = text.lowercased()
+        let offline = [
+            "offline", "network", "internet", "could not resolve", "enotfound", "econnrefused", "econnreset",
+            "econnaborted", "ehostunreach", "eai_again", "socket hang up", "connection refused",
+            "failed to connect", "unreachable", "dns", "tls", "ssl", "certificate",
+        ]
+        if offline.contains(where: text.contains) { return .networkError }
+        if ["timed out", "timeout", "etimedout", "deadline exceeded"].contains(where: text.contains) { return .timeout }
         let signedOut = [
             "not logged in", "not signed in", "log in", "login", "sign in", "signed out", "logged out",
             "unauthenticated", "not authenticated", "authentication", "unauthorized", "401",
         ]
         if signedOut.contains(where: text.contains) { return .failure(.noSession) }
-        let offline = [
-            "offline", "network", "internet", "could not resolve", "enotfound", "econnrefused", "econnreset",
-            "connection refused", "failed to connect", "unreachable", "dns",
-        ]
-        if offline.contains(where: text.contains) { return .networkError }
-        if ["timed out", "timeout", "deadline exceeded"].contains(where: text.contains) { return .timeout }
         return .failure(.cliFailed)
     }
 

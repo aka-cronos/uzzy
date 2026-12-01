@@ -186,7 +186,15 @@ private final class ProcessRun: @unchecked Sendable {
         let timeout = command.timeout
         let timer = Task { [self] in
             guard (try? await Task.sleep(for: timeout)) != nil else { return }
-            finish(.timedOut)
+            let complete = state.withLock { state in
+                guard state.result == nil, let isComplete = command.isComplete else { return false }
+                return isComplete(state.output)
+            }
+            if complete {
+                finishWithOutput()
+            } else {
+                finish(.timedOut)
+            }
         }
         let finishedEarly = state.withLock { state in
             state.launched = true

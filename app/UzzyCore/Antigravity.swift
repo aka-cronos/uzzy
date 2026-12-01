@@ -24,9 +24,17 @@ enum Antigravity: ProviderAdapter, CLIQuery {
         Command(
             executable: executable,
             arguments: ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"],
+            isComplete: Self.hasCompleteReport,
             timeout: timeout,
             searchPath: searchPath
         )
+    }
+
+    /// True once `agy` has printed its JSON report, so a lingering process
+    /// does not lose the usage already received.
+    private static func hasCompleteReport(_ output: Data) -> Bool {
+        guard let report = try? JSONDecoder().decode(Report.self, from: output) else { return false }
+        return report.status != nil
     }
 
     /// `agy`'s JSON report when it says `SUCCESS` and holds the command's

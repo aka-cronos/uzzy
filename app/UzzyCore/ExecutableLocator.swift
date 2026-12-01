@@ -44,7 +44,7 @@ public actor ExecutableLocator: ExecutableLocating {
     }
 
     public func searchPath() async -> [String] {
-        (knownDirectories + (loginShellPath ?? [])).uniqued()
+        (knownDirectories + (await shellDirectories())).uniqued()
     }
 
     /// `PATH`, then where CLIs are usually installed, in that order.
