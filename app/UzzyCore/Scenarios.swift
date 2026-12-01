@@ -155,8 +155,8 @@ extension Scenario {
     public static let unusedWindows = Scenario("unusedWindows", "Unused windows") { stage in
         await stage.transport.answer(with: .codex(rateLimit: #"""
         {
-          "primary_window": {"used_percent": 0, "limit_window_seconds": 18000, "reset_at": 1790191920},
-          "secondary_window": {"used_percent": 0, "limit_window_seconds": 604800, "reset_at": 1790778720}
+          "primary": {"usedPercent": 0, "windowDurationMins": 300, "resetsAt": 1790191920},
+          "secondary": {"usedPercent": 0, "windowDurationMins": 10080, "resetsAt": 1790778720}
         }
         """#), for: .codex)
         await stage.openPanel()
@@ -324,14 +324,13 @@ extension Scenario {
           ]
         }
         """#), for: .claude)
-        let windows = #"""
-        {
-          "primary_window": {"used_percent": 3, "limit_window_seconds": 18000, "reset_at": 1790186400},
-          "secondary_window": {"used_percent": 9, "limit_window_seconds": 604800, "reset_at": 1790575200}
-        }
+        let windowFields = #"""
+          "primary": {"usedPercent": 3, "windowDurationMins": 300, "resetsAt": 1790186400},
+          "secondary": {"usedPercent": 9, "windowDurationMins": 10080, "resetsAt": 1790575200}
         """#
+        let windows = "{\(windowFields)}"
         let additional = (["Sample-Model"] + longLimitNames)
-            .map { #"{"limit_name": "\#($0)", "rate_limit": \#(windows)}"# }
+            .map { #"{"limitName": "\#($0)", \#(windowFields)}"# }
             .joined(separator: ", ")
         await stage.transport.answer(with: .codex(rateLimit: windows, additional: "[\(additional)]"), for: .codex)
         await stage.openPanel()
@@ -349,11 +348,11 @@ extension Scenario {
         await stage.transport.answer(with: .codex(
             rateLimit: #"""
             {
-              "primary_window": {"used_percent": 12, "limit_window_seconds": 18000, "reset_at": 1790186400},
-              "secondary_window": {"used_percent": 41, "limit_window_seconds": 604800, "reset_at": 1790575200}
+              "primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1790186400},
+              "secondary": {"usedPercent": 41, "windowDurationMins": 10080, "resetsAt": 1790575200}
             }
             """#,
-            resetCredits: #"{"available_count": 3, "applicable_available_count": 3}"#
+            resetCredits: #"{"availableCount": 3, "applicableAvailableCount": 3}"#
         ), for: .codex)
         await stage.openPanel()
     }

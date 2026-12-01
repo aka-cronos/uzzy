@@ -1,22 +1,84 @@
 import Foundation
 
-/// Codex adapter: builds the usage query of a ChatGPT session and translates
-/// its response into normalized quotas.
-enum Codex: ProviderAdapter {
+/// Codex adapter: asks the official Codex CLI's app server for the rate
+/// limits of its ChatGPT account and translates them into normalized quotas.
+///
+/// One `codex app-server` run speaks its JSON-RPC protocol on standard input
+/// and output: `initialize`, `initialized`, `account/read` and
+/// `account/rateLimits/read`, then its input is closed and it exits. It uses
+/// no model, and Codex renews its own session. Uzzy never reads `auth.json`
+/// or contacts OpenAI itself.
+enum Codex: ProviderAdapter, CLIQuery {
     static let provider = Provider.codex
+    static let host = "codex"
+    static let stopsQueryWhenPanelCloses = true
 
-    /// Codex CLI renews its token while it runs; its session is a file.
-    static let rereadsRejectedSession = true
+    /// The longest the app server may take to start and answer.
+    static let timeout: Duration = .seconds(15)
+
+    /// The JSON-RPC request ids.
+    private enum RequestID {
+        static let initialize = 1
+        static let account = 2
+        static let rateLimits = 3
+    }
 
     static func request(for session: Session) -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://chatgpt.com/backend-api/wham/usage")!)
-        request.httpMethod = "GET"
-        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
-        // The session reader always gives the account (`tokens.account_id`).
-        if let accountID = session.accountID {
-            request.setValue(accountID, forHTTPHeaderField: "ChatGPT-Account-Id")
+        CLIQueries.request(for: self, session: session)
+    }
+
+    static func command(executable: URL, searchPath: [String]) -> Command {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let messages: [[String: Any]] = [
+            ["jsonrpc": "2.0", "id": RequestID.initialize, "method": "initialize",
+             "params": ["clientInfo": ["name": "uzzy", "title": "Uzzy", "version": version]]],
+            ["jsonrpc": "2.0", "method": "initialized", "params": [String: Any]()],
+            ["jsonrpc": "2.0", "id": RequestID.account, "method": "account/read", "params": ["refreshToken": false]],
+            ["jsonrpc": "2.0", "id": RequestID.rateLimits, "method": "account/rateLimits/read", "params": [String: Any]()],
+        ]
+        let input = messages.compactMap { try? JSONSerialization.data(withJSONObject: $0) }
+            .reduce(into: Data()) { $0.append($1); $0.append(UInt8(ascii: "\n")) }
+        return Command(
+            executable: executable,
+            arguments: ["app-server"],
+            input: input,
+            isComplete: { output in
+                // The rate limits answer last; a failed `initialize` ends
+                // the conversation early.
+                CLIQueries.objects(in: output).contains { message in
+                    let id = message["id"] as? Int
+                    return id == RequestID.rateLimits || (id == RequestID.initialize && message["error"] != nil)
+                }
+            },
+            timeout: timeout,
+            searchPath: searchPath
+        )
+    }
+
+    /// The `account/rateLimits/read` result of a ChatGPT account; otherwise
+    /// why there is none: signed out, an API key or another kind of account
+    /// without subscription limits, or the app server's own error.
+    static func answer(to result: CommandResult) -> HTTPResult {
+        guard case .finished(_, let output, let errorOutput) = result else {
+            return CLIQueries.answer(toUnfinished: result)
         }
-        return request
+        let messages = CLIQueries.objects(in: output)
+        func response(_ id: Int) -> [String: Any]? {
+            messages.first { $0["id"] as? Int == id && $0["method"] == nil }
+        }
+        if let account = response(RequestID.account)?["result"] as? [String: Any] {
+            guard let details = account["account"] as? [String: Any] else { return .failure(.noSession) }
+            guard details["type"] as? String == "chatgpt" else { return .failure(.sessionWithoutSubscriptionQuotas) }
+        }
+        guard let rateLimits = response(RequestID.rateLimits) else {
+            let error = response(RequestID.initialize)?["error"] as? [String: Any]
+            let message = error?["message"] as? String ?? ""
+            return CLIQueries.failure(in: message + "\n" + String(decoding: errorOutput, as: UTF8.self))
+        }
+        if let error = rateLimits["error"] as? [String: Any] {
+            return CLIQueries.failure(in: error["message"] as? String ?? "")
+        }
+        return rateLimits["result"].map(CLIQueries.success) ?? .failure(.cliFailed)
     }
 
     /// Returns an error when the response does not have the expected format.
@@ -24,54 +86,50 @@ enum Codex: ProviderAdapter {
     /// Each window is named by its length, never by its position: the
     /// provider may send the weekly window first. Windows of the same length
     /// and limit name are copies of one quota, wherever they appear in the
-    /// response, and the reading decides whether they agree. Credits, spend
-    /// control, model usage and every identifier are ignored; the plan is
-    /// read apart.
+    /// response, and the reading decides whether they agree. The limits other
+    /// than the main one go by their name, in its order. Credits, spend
+    /// control and every identifier are ignored; the plan is read apart.
     static func quotas(from body: Data, metadata: Data?, readAt moment: Date) -> Result<[QuotaReading], Failure> {
         guard let response = try? JSONDecoder().decode(Response.self, from: body) else { return .failure(.incompatibleResponse) }
+        let mainID = response.rateLimits?.limitId ?? "codex"
         // A named limit may arrive in several entries, so its windows are
-        // gathered by name before they are read. Names keep the order in
-        // which they first appear.
-        var names: [String] = []
+        // gathered by name before they are read.
         var namedWindows: [String: [Window]] = [:]
-        for limit in response.additional_rate_limits ?? [] {
-            guard let name = limit.limit_name else { continue }
-            if namedWindows[name] == nil { names.append(name) }
-            namedWindows[name, default: []].append(contentsOf: windows(of: limit.rate_limit))
+        for (id, limit) in response.rateLimitsByLimitId ?? [:] where id != mainID {
+            namedWindows[limit.limitName ?? id, default: []].append(contentsOf: limit.windows)
         }
-        let limits = names.flatMap { name in
+        let limits = namedWindows.keys.sorted().flatMap { name in
             readings(of: namedWindows[name, default: []], at: moment) { .limit(name, $0) }
         }
-        let quotas = readings(of: windows(of: response.rate_limit), at: moment) { $0 } + limits
+        let quotas = readings(of: response.rateLimits?.windows ?? [], at: moment) { $0 } + limits
         // Nothing says the plan has no quotas, so a response without any
         // window is not understood.
         return quotas.isEmpty ? .failure(.incompatibleResponse) : .success(quotas)
     }
 
-    /// `rate_limit_reset_credits.available_count`, the total the account
-    /// holds. Read on its own, so a bad value hides the count and never the
-    /// quotas. `applicable_available_count` and every other field are ignored.
+    /// `rateLimitResetCredits.availableCount`, the total the account holds,
+    /// with each credit's expiry when the app server lists them all. Read on
+    /// its own, so a bad value hides the count and never the quotas.
     static func bankedResets(from body: Data, readAt moment: Date) -> BankedResets? {
-        guard let count = (try? JSONDecoder().decode(ResetCredits.self, from: body))?.availableCount, count > 0
+        guard let credits = (try? JSONDecoder().decode(ResetCredits.self, from: body)), let count = credits.availableCount, count > 0
         else { return nil }
+        if let listed = credits.expiries, listed.count == count {
+            return BankedResets(grants: listed.map { .init(count: 1, expiresAt: $0) })
+        }
         return BankedResets(grants: [.init(count: count, expiresAt: nil)])
     }
 
-    /// `plan_type`, by ChatGPT's name. Read on its own, like the banked
-    /// resets, so a bad value hides the plan and never the quotas.
+    /// `rateLimits.planType`, by ChatGPT's name. Read on its own, like the
+    /// banked resets, so a bad value hides the plan and never the quotas.
     static func plan(of session: Session, response body: Data) -> String? {
-        (try? JSONDecoder().decode(Plan.self, from: body))?.plan_type.flatMap { planNames[$0] }
+        (try? JSONDecoder().decode(Plan.self, from: body))?.rateLimits?.planType.flatMap { planNames[$0] }
     }
 
-    /// Every `plan_type` Uzzy knows. Any other value shows no plan.
+    /// Every `planType` Uzzy knows. Any other value shows no plan.
     private static let planNames = [
         "free": "Free", "go": "Go", "plus": "Plus", "pro": "Pro",
         "team": "Team", "business": "Business", "enterprise": "Enterprise", "edu": "Edu",
     ]
-
-    private static func windows(of rateLimit: RateLimit?) -> [Window] {
-        [rateLimit?.primary_window, rateLimit?.secondary_window].compactMap { $0 }
-    }
 
     /// One reading per window length, the shortest first.
     private static func readings(
@@ -79,13 +137,13 @@ enum Codex: ProviderAdapter {
         at moment: Date,
         named name: (QuotaPeriod) -> QuotaPeriod
     ) -> [QuotaReading] {
-        let byLength = Dictionary(grouping: windows, by: \.limit_window_seconds)
+        let byLength = Dictionary(grouping: windows, by: \.seconds)
         return byLength.keys.sorted().map { length in
             let copies = byLength[length, default: []]
             return QuotaReading(
                 period: name(period(lasting: length)),
-                usedPercents: copies.compactMap(\.used_percent),
-                resets: copies.compactMap(\.reset_at).map { Date(timeIntervalSince1970: $0) },
+                usedPercents: copies.compactMap(\.usedPercent),
+                resets: copies.compactMap(\.resetsAt).map { Date(timeIntervalSince1970: $0) },
                 readAt: moment,
                 startsOnFirstUse: true
             )
@@ -101,66 +159,89 @@ enum Codex: ProviderAdapter {
     }
 
     /// Only an integer count is kept: fractional, overflowing or non-numeric
-    /// values, and a `rate_limit_reset_credits` that is not an object, give
-    /// none.
+    /// values, and a `rateLimitResetCredits` that is not an object, give
+    /// none. The expiries count only when every listed credit is available
+    /// and has a valid one.
     private struct ResetCredits: Decodable {
         let availableCount: Int?
+        let expiries: [Date]?
 
         private enum CodingKeys: String, CodingKey {
-            case rate_limit_reset_credits
+            case rateLimitResetCredits
         }
 
         private enum CreditKeys: String, CodingKey {
-            case available_count
+            case availableCount, credits
+        }
+
+        private struct Credit: Decodable {
+            let status: String
+            let expiresAt: Int64?
         }
 
         init(from decoder: any Decoder) throws {
             let credits = try? decoder.container(keyedBy: CodingKeys.self)
-                .nestedContainer(keyedBy: CreditKeys.self, forKey: .rate_limit_reset_credits)
-            availableCount = try? credits?.decodeIfPresent(Int.self, forKey: .available_count)
+                .nestedContainer(keyedBy: CreditKeys.self, forKey: .rateLimitResetCredits)
+            availableCount = try? credits?.decodeIfPresent(Int.self, forKey: .availableCount)
+            let listed = (try? credits?.decodeIfPresent([Credit].self, forKey: .credits)) ?? nil
+            if let listed, listed.allSatisfy({ $0.status == "available" && $0.expiresAt != nil }) {
+                expiries = listed.compactMap { $0.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
+            } else {
+                expiries = nil
+            }
         }
     }
 
     private struct Plan: Decodable {
-        let plan_type: String?
+        let rateLimits: Snapshot?
+
+        struct Snapshot: Decodable {
+            let planType: String?
+        }
     }
 
     private struct Response: Decodable {
-        let rate_limit: RateLimit?
-        let additional_rate_limits: [AdditionalLimit]?
+        let rateLimits: Snapshot?
+        let rateLimitsByLimitId: [String: Snapshot]?
     }
 
-    private struct RateLimit: Decodable {
-        let primary_window: Window?
-        let secondary_window: Window?
-    }
+    /// A limit's windows. Besides the main one the provider may send others,
+    /// e.g. for a single model.
+    private struct Snapshot: Decodable {
+        let limitId: String?
+        let limitName: String?
+        let primary: Window?
+        let secondary: Window?
 
-    /// A limit the provider sends apart from the main windows, e.g. for a
-    /// single model. Without a name it cannot be told apart, so it is left out.
-    private struct AdditionalLimit: Decodable {
-        let limit_name: String?
-        let rate_limit: RateLimit?
+        var windows: [Window] {
+            [primary, secondary].compactMap { $0 }
+        }
     }
 
     private struct Window: Decodable {
-        let used_percent: Double?
-        let limit_window_seconds: Int
-        let reset_at: Double?
+        let usedPercent: Double?
+        let seconds: Int
+        let resetsAt: Double?
 
         private enum CodingKeys: String, CodingKey {
-            case used_percent, limit_window_seconds, reset_at
+            case usedPercent, windowDurationMins, resetsAt
         }
 
         init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
-            used_percent = try values.decodeIfPresent(Double.self, forKey: .used_percent)
-            limit_window_seconds = try values.decode(Int.self, forKey: .limit_window_seconds)
+            usedPercent = try values.decodeIfPresent(Double.self, forKey: .usedPercent)
+            let minutes = try values.decode(Int.self, forKey: .windowDurationMins)
+            let (seconds, overflow) = minutes.multipliedReportingOverflow(by: 60)
+            guard !overflow else {
+                throw DecodingError.dataCorruptedError(forKey: .windowDurationMins, in: values, debugDescription: "Too long")
+            }
+            self.seconds = seconds
             // A bad reset must not discard a valid percentage. Keep an
             // invalid value so another copy cannot supply a trusted reset.
             do {
-                reset_at = try values.decodeIfPresent(Double.self, forKey: .reset_at)
+                resetsAt = try values.decodeIfPresent(Double.self, forKey: .resetsAt)
             } catch {
-                reset_at = .nan
+                resetsAt = .nan
             }
         }
     }

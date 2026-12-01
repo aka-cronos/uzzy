@@ -39,7 +39,7 @@ public actor SampleTransport: HTTPTransport {
             return .json("{}")
         }
         let body = switch request.url?.host {
-        case "chatgpt.com": codexResponse
+        case "codex": codexResponse
         case "api2.cursor.sh": request.url?.lastPathComponent == "GetPlanInfo" ? Samples.cursorPlanResponse : cursorResponse
         case "antigravity": Samples.antigravityUsageResponse
         default: claudeResponse
@@ -297,7 +297,7 @@ extension Provider {
     public init?(of request: URLRequest) {
         switch request.url?.host {
         case "api.anthropic.com": self = .claude
-        case "chatgpt.com": self = .codex
+        case "codex": self = .codex
         case "api2.cursor.sh": self = .cursor
         case "antigravity": self = .antigravity
         default: return nil
@@ -331,13 +331,50 @@ extension HTTPResult {
         .response(HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: Data(body.utf8)))
     }
 
-    /// A Codex response, answered with a 200, with the given `rate_limit`
-    /// and `additional_rate_limits` JSON, and `rate_limit_reset_credits` when
-    /// `resetCredits` is not `nil`.
+    /// Codex's rate limits, answered with a 200: `rateLimit` is the main
+    /// limit's JSON, on the Plus plan; `additional` a JSON array of other
+    /// limits, each sent under its own `rateLimitsByLimitId` key; and
+    /// `resetCredits` the `rateLimitResetCredits` when not `nil`. The JSON is
+    /// put together as text, so values JSON cannot represent, e.g. `1e400`,
+    /// reach the decoder as they are.
     public static func codex(rateLimit: String, additional: String = "null", resetCredits: String? = nil) -> HTTPResult {
-        let credits = resetCredits.map { #", "rate_limit_reset_credits": \#($0)"# } ?? ""
-        let body = #"{"plan_type": "plus", "rate_limit": \#(rateLimit), "additional_rate_limits": \#(additional)\#(credits)}"#
+        var main = rateLimit.trimmingCharacters(in: .whitespacesAndNewlines)
+        if main.hasPrefix("{") {
+            main = #"{"limitId": "codex", "planType": "plus", "# + main.dropFirst()
+        }
+        let limits = topLevelObjects(in: additional).enumerated().map { index, limit in
+            #""limit-\#(index)": {"limitId": "limit-\#(index)", "# + limit.dropFirst()
+        }
+        let credits = resetCredits.map { #", "rateLimitResetCredits": \#($0)"# } ?? ""
+        let body = #"{"rateLimits": \#(main), "rateLimitsByLimitId": {\#(limits.joined(separator: ", "))}, "accountId": "sample-account"\#(credits)}"#
         return .response(HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: Data(body.utf8)))
+    }
+
+    /// The objects of a JSON array, as text; none for anything else.
+    private static func topLevelObjects(in array: String) -> [String] {
+        var objects: [String] = []
+        var depth = 0
+        var current = ""
+        var inString = false
+        var escaped = false
+        for character in array.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst() {
+            if depth > 0 { current.append(character) }
+            if inString {
+                if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                continue
+            }
+            switch character {
+            case "\"": inString = true
+            case "{":
+                if depth == 0 { current = "{" }
+                depth += 1
+            case "}":
+                depth -= 1
+                if depth == 0 { objects.append(current) }
+            default: break
+            }
+        }
+        return objects
     }
 
     /// GitHub's latest release, answered with a 200, with the given tag.
