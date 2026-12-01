@@ -175,7 +175,8 @@ struct AntigravityPanelTests {
 
         #expect(command.arguments == ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"])
         #expect(command.input.isEmpty)
-        #expect(command.isComplete == nil)
+        #expect(command.isComplete?(Samples.antigravityUsageResponse) == true)
+        #expect(command.isComplete?(Data("{\"status\":".utf8)) == false)
         #expect(command.searchPath == ["/usr/local/bin"])
     }
 
