@@ -123,15 +123,22 @@ struct RefreshCycleTests {
         #expect(clock.scheduledDeadlines == [clock.now().addingTimeInterval(refreshInterval)])
     }
 
-    @Test func aQueryInFlightWhenThePanelClosesStillFinishes() async {
+    /// Claude's query runs its CLI, which is stopped when the panel closes
+    /// and nothing refreshes in the background: the card keeps what it
+    /// showed, and the next opening queries again.
+    @Test func aCLIQueryInFlightWhenThePanelClosesIsStopped() async {
         await transport.hold()
         core.panelOpened()
         await transport.waitForQuotaRequests(1)
 
         core.panelClosed()
+        #expect(!core.state.isQuerying)
         await transport.release()
         await core.queriesFinished()
+        #expect(claudeReadAt() == nil)
 
+        core.panelOpened()
+        await core.queriesFinished()
         #expect(claudeReadAt() == Samples.readingMoment)
     }
 

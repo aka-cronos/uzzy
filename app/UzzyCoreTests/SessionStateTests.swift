@@ -87,10 +87,10 @@ struct SessionStateTests {
 
         await runTheCadenceAndWake()
 
-        // The session is read again on its own while the panel is open, but
-        // the rejected one is never queried again.
+        // Nothing reads the session again on its own, and the rejected one
+        // is never queried again.
         #expect(await transport.quotaRequests.count == 1)
-        #expect(await sessionReader.reads > 1)
+        #expect(await sessionReader.reads == 1)
     }
 
     @Test(arguments: [(401, Failure.sessionExpired), (403, .accessRefused)])
