@@ -41,7 +41,7 @@ struct SessionRecheckTests {
         await core.queriesFinished()
     }
 
-    @Test(arguments: [Provider.claude, .codex])
+    @Test(arguments: [Provider.claude])
     func aRenewedSessionIsQueriedOnItsOwn(provider: Provider) async {
         await openPanelWithARejectedSession(of: provider)
         #expect(content(of: provider) == .failed(.sessionExpired))

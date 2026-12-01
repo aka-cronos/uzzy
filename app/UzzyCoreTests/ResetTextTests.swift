@@ -12,7 +12,7 @@ struct ResetTextTests {
     func codexReset(resetAt: String) async -> Reset? {
         let transport = ControlledTransport()
         await transport.answer(with: .codex(rateLimit: """
-            {"primary_window": {"used_percent": 10, "limit_window_seconds": 18000, "reset_at": \(resetAt)}}
+            {"primary": {"usedPercent": 10, "windowDurationMins": 300, "resetsAt": \(resetAt)}}
             """), for: .codex)
         let core = UsageCore(
             claudeSessionReader: ControlledSessionReader(),

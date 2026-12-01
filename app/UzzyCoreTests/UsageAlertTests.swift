@@ -51,11 +51,11 @@ struct UsageAlertTests {
     /// or `farReset` by default.
     func answer(used: Double, reset: Date? = nil, limitName: String? = nil) async {
         let resetAt = (reset ?? farReset).timeIntervalSince1970
-        let window = #"{"primary_window": {"used_percent": \#(used), "limit_window_seconds": 18000, "reset_at": \#(resetAt)}}"#
+        let window = #"{"primary": {"usedPercent": \#(used), "windowDurationMins": 300, "resetsAt": \#(resetAt)}}"#
         if let limitName {
             await transport.answer(with: .codex(
-                rateLimit: #"{"primary_window": {"used_percent": 1, "limit_window_seconds": 604800, "reset_at": \#(nextResetAt.timeIntervalSince1970)}}"#,
-                additional: #"[{"limit_name": "\#(limitName)", "rate_limit": \#(window)}]"#
+                rateLimit: #"{"primary": {"usedPercent": 1, "windowDurationMins": 10080, "resetsAt": \#(nextResetAt.timeIntervalSince1970)}}"#,
+                additional: #"[{"limitName": "\#(limitName)", "primary": {"usedPercent": \#(used), "windowDurationMins": 300, "resetsAt": \#(resetAt)}}]"#
             ), for: .codex)
         } else {
             await transport.answer(with: .codex(rateLimit: window), for: .codex)
@@ -388,8 +388,8 @@ struct UsageAlertTests {
     /// Codex answers with a 5-hour window and a weekly one.
     func answer(fiveHours: Double, fiveHoursReset: Date, weekly: Double, weeklyReset: Date) async {
         let windows = #"""
-        {"primary_window": {"used_percent": \#(fiveHours), "limit_window_seconds": 18000, "reset_at": \#(fiveHoursReset.timeIntervalSince1970)},
-        "secondary_window": {"used_percent": \#(weekly), "limit_window_seconds": 604800, "reset_at": \#(weeklyReset.timeIntervalSince1970)}}
+        {"primary": {"usedPercent": \#(fiveHours), "windowDurationMins": 300, "resetsAt": \#(fiveHoursReset.timeIntervalSince1970)},
+        "secondary": {"usedPercent": \#(weekly), "windowDurationMins": 10080, "resetsAt": \#(weeklyReset.timeIntervalSince1970)}}
         """#
         await transport.answer(with: .codex(rateLimit: windows), for: .codex)
     }
