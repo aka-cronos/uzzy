@@ -510,12 +510,7 @@ private struct FailureMessage: View {
                 detail: "Cursor encrypts its session with a key in your keychain. Click Refresh, then Allow Access."
             )
         case .sessionStoreUnavailable:
-            if provider == .claude {
-                Message(
-                    title: "Keychain unavailable",
-                    detail: "Couldn't read the Claude Code session in the keychain. Check that it's unlocked and click Refresh."
-                )
-            } else if provider == .cursor {
+            if provider == .cursor {
                 Message(
                     title: "Couldn't read the session",
                     detail: "Couldn't open the Cursor session or its key in the keychain. Check that Cursor works and the keychain is unlocked, then click Refresh."
@@ -536,10 +531,6 @@ private struct FailureMessage: View {
                 title: "Incompatible session",
                 detail: "The \(provider.officialApp) session is in a format \(Format.appName) doesn't recognize."
             )
-        case .sessionExpired where provider == .claude:
-            // The card reads the session again on its own while the panel
-            // is open; Cursor's key is read only on a user action.
-            Message(title: "Session expired", detail: "Renew the session in \(provider.officialApp). \(Format.appName) updates on its own.")
         case .sessionExpired:
             Message(title: "Session expired", detail: "Renew the session in \(provider.officialApp) and click Refresh.")
         case .accessRefused:
@@ -635,7 +626,7 @@ extension Provider {
     /// Uzzy asks the provider's official CLI for the usage limits, rather
     /// than reusing its session.
     var asksItsCLI: Bool {
-        self == .antigravity || self == .codex
+        self != .cursor
     }
 
     /// The app whose session the card reuses, or the official CLI Uzzy asks

@@ -18,12 +18,14 @@ public enum Samples {
     /// Reading moment consistent with the sample responses: 2026-09-23T14:32:00Z.
     public static let readingMoment = Date(timeIntervalSince1970: 1_790_173_920)
 
-    /// Claude's `GET /api/oauth/usage`. `limits[]` repeats both windows, as the
-    /// real response does. Includes fields that are ignored (opaque names and
-    /// empty per-model limits) and a disabled `extra_usage`, which shows no
-    /// usage credits.
+    /// The `rate_limits` of Claude Code's `get_usage` control response, with
+    /// its `subscription_type`, on the Max plan. `limits[]` repeats both
+    /// windows, as the real response does. Includes fields that are ignored
+    /// (opaque names and empty per-model limits) and a disabled
+    /// `extra_usage`, which shows no usage credits.
     public static let claudeUsageResponse = Data(#"""
     {
+      "subscription_type": "max",
       "five_hour": {"utilization": 35.0, "resets_at": "2026-09-23T17:00:00.000000+00:00"},
       "seven_day": {"utilization": 62.0, "resets_at": "2026-09-25T09:00:00.000000+00:00"},
       "seven_day_oauth_apps": null,

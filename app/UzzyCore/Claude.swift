@@ -1,22 +1,98 @@
 import Foundation
 
-/// Claude adapter: builds the usage query and translates its response into
-/// normalized quotas.
-enum Claude: ProviderAdapter {
+/// Claude adapter: asks the official Claude Code CLI for its usage report
+/// and translates it into normalized quotas.
+///
+/// One `claude -p` run speaks Claude Code's control protocol on standard
+/// input and output: an `initialize` request, which names the account's
+/// kind, and a `get_usage` request, which returns the plan and the rate
+/// limits. Then its input is closed and it exits. It starts no
+/// conversation, keeps no session and uses no tokens, and Claude Code renews
+/// its own sign-in. Uzzy never reads Claude Code's credentials or contacts
+/// Anthropic itself.
+enum Claude: ProviderAdapter, CLIQuery {
     static let provider = Provider.claude
+    static let host = "claude"
+    static let stopsQueryWhenPanelCloses = true
 
-    /// Claude Code renews its token while it runs; reading it through
-    /// `security` shows no prompt.
-    static let rereadsRejectedSession = true
+    /// The longest Claude Code may take to start and answer.
+    static let timeout: Duration = .seconds(15)
+
+    private static let initializeID = "uzzy-initialize"
+    private static let usageID = "uzzy-usage"
 
     static func request(for session: Session) -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1")!)
-        request.httpMethod = "GET"
-        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
-        // The OAuth endpoint withholds reset grants from a generic User-Agent.
-        request.setValue("claude-cli/2.1.322 (external, cli)", forHTTPHeaderField: "User-Agent")
-        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
-        return request
+        CLIQueries.request(for: self, session: session)
+    }
+
+    static func command(executable: URL, searchPath: [String]) -> Command {
+        let requests = [(initializeID, "initialize"), (usageID, "get_usage")].map { id, subtype in
+            ["type": "control_request", "request_id": id, "request": ["subtype": subtype]] as [String: Any]
+        }
+        let input = requests.compactMap { try? JSONSerialization.data(withJSONObject: $0) }
+            .reduce(into: Data()) { $0.append($1); $0.append(UInt8(ascii: "\n")) }
+        return Command(
+            executable: executable,
+            arguments: [
+                "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+                "--verbose", "--no-session-persistence",
+            ],
+            input: input,
+            isComplete: { output in
+                let responses = controlResponses(in: CLIQueries.objects(in: output))
+                return responses[usageID] != nil || responses[initializeID]?["subtype"] as? String == "error"
+            },
+            timeout: timeout,
+            searchPath: searchPath
+        )
+    }
+
+    /// `get_usage`'s `rate_limits`, with its `subscription_type`; otherwise
+    /// why there are none: signed out, an API key or a cloud provider
+    /// without subscription limits, or Claude Code's own error.
+    static func answer(to result: CommandResult) -> HTTPResult {
+        guard case .finished(_, let output, let errorOutput) = result else {
+            return CLIQueries.answer(toUnfinished: result)
+        }
+        let messages = CLIQueries.objects(in: output)
+        let responses = controlResponses(in: messages)
+        if let initialize = responses[initializeID] {
+            if initialize["subtype"] as? String == "error" {
+                return CLIQueries.failure(in: initialize["error"] as? String ?? "")
+            }
+            let account = (initialize["response"] as? [String: Any])?["account"] as? [String: Any]
+            if let apiProvider = account?["apiProvider"] as? String, apiProvider != "firstParty" {
+                return .failure(.sessionWithoutSubscriptionQuotas)
+            }
+        }
+        guard let usage = responses[usageID] else {
+            // Only what Claude Code reports as a failure is read: the rest
+            // of its output, e.g. its command list, says nothing about it.
+            let results = messages.filter { $0["type"] as? String == "result" }.compactMap { $0["result"] as? String }
+            return CLIQueries.failure(in: (results + [String(decoding: errorOutput, as: UTF8.self)]).joined(separator: "\n"))
+        }
+        if usage["subtype"] as? String == "error" {
+            return CLIQueries.failure(in: usage["error"] as? String ?? "")
+        }
+        guard let report = usage["response"] as? [String: Any] else { return .failure(.cliFailed) }
+        if report["rate_limits_available"] as? Bool == false {
+            return .failure(.sessionWithoutSubscriptionQuotas)
+        }
+        guard var limits = report["rate_limits"] as? [String: Any] else { return CLIQueries.success(report) }
+        limits["subscription_type"] = report["subscription_type"]
+        return CLIQueries.success(limits)
+    }
+
+    /// The `response` of each `control_response`, by its `request_id`.
+    private static func controlResponses(in messages: [[String: Any]]) -> [String: [String: Any]] {
+        var responses: [String: [String: Any]] = [:]
+        for message in messages where message["type"] as? String == "control_response" {
+            guard let response = message["response"] as? [String: Any], let id = response["request_id"] as? String,
+                  responses[id] == nil
+            else { continue }
+            responses[id] = response
+        }
+        return responses
     }
 
     /// Returns an error when the response does not have the expected format.
@@ -64,10 +140,14 @@ enum Claude: ProviderAdapter {
         return .success(quotas)
     }
 
-    /// The plan Claude Code keeps with the session (`subscriptionType`), by
-    /// Claude's name. The response names no plan.
+    /// `subscription_type` of the usage report, by Claude's name. Read on its
+    /// own, so a bad value hides the plan and never the quotas.
     static func plan(of session: Session, response body: Data) -> String? {
-        session.plan.flatMap { planNames[$0] }
+        (try? JSONDecoder().decode(Plan.self, from: body))?.subscription_type.flatMap { planNames[$0] }
+    }
+
+    private struct Plan: Decodable {
+        let subscription_type: String?
     }
 
     /// Every `subscriptionType` Uzzy knows. Any other value shows no plan.

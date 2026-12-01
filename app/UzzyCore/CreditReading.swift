@@ -89,6 +89,37 @@ extension Codex {
 }
 
 extension Claude {
+    /// `spend.balance` of the usage report: the account's prepaid funds, in
+    /// minor units of its currency with `exponent` decimal places, as
+    /// `spend.used` is sent. `promo_credits` and any other credit field are
+    /// left out: their format is not known.
+    static func prepaidBalance(from body: Data, accountID: String, at now: Date) -> CreditState {
+        struct Envelope: Decodable {
+            let spend: Spend?
+            struct Spend: Decodable {
+                let balance: Amount?
+            }
+            struct Amount: Decodable {
+                let amount_minor: Decimal
+                let currency: String
+                let exponent: Int
+            }
+        }
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: body) else { return .invalid(keeping: nil) }
+        guard let balance = envelope.spend?.balance else { return .absent }
+        guard !balance.amount_minor.isNaN, balance.amount_minor >= 0, (0...6).contains(balance.exponent),
+              Locale.commonISOCurrencyCodes.contains(balance.currency)
+        else { return .invalid(keeping: nil) }
+        var minor = balance.amount_minor
+        var whole = Decimal()
+        NSDecimalRound(&whole, &minor, 0, .plain)
+        guard whole == balance.amount_minor else { return .invalid(keeping: nil) }
+        guard balance.amount_minor > 0 else { return .zero }
+        let money = Money(amount: balance.amount_minor / pow(Decimal(10), balance.exponent), currency: balance.currency)
+        return .reading(CreditReading(value: .money(money), total: nil, expiresAt: nil,
+                                      accountID: accountID, organizationID: nil, source: .claudePrepaid, readAt: now))
+    }
+
     static func cloudCredit(from body: Data, accountID: String, at now: Date) -> CreditState {
         struct Envelope: Decodable {
             let iguana_necktie: Grant?

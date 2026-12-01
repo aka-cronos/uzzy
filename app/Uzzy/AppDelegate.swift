@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
         cli: CLITransport(locator: AppDelegate.cliLocator)
     )
     private let realCore = UsageCore(
-        claudeSessionReader: ClaudeCodeSessionReader(),
+        claudeSessionReader: CLISessionReader(executableName: "claude", locator: AppDelegate.cliLocator),
         codexSessionReader: CLISessionReader(executableName: "codex", locator: AppDelegate.cliLocator),
         cursorSessionReader: CursorSessionReader(consent: AppDelegate.cursorAccess),
         antigravitySessionReader: CLISessionReader(executableName: "agy", locator: AppDelegate.cliLocator),
