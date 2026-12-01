@@ -13,6 +13,11 @@ public struct Command: Sendable {
     /// requests until its input ends exits on its own. `nil` closes standard
     /// input right after writing `input`.
     public let isComplete: (@Sendable (Data) -> Bool)?
+    /// Whether standard error already says the command cannot continue (for
+    /// example an interactive login prompt that would otherwise block until
+    /// `timeout`). Once true, the command is stopped immediately and its
+    /// output and error output are returned.
+    public let stopsOnErrorOutput: (@Sendable (Data) -> Bool)?
     /// The longest the whole run may take before it is stopped.
     public let timeout: Duration
     /// Directories put first on the command's `PATH`, so a CLI installed as
@@ -24,6 +29,7 @@ public struct Command: Sendable {
         arguments: [String],
         input: Data = Data(),
         isComplete: (@Sendable (Data) -> Bool)? = nil,
+        stopsOnErrorOutput: (@Sendable (Data) -> Bool)? = nil,
         timeout: Duration,
         searchPath: [String] = []
     ) {
@@ -31,6 +37,7 @@ public struct Command: Sendable {
         self.arguments = arguments
         self.input = input
         self.isComplete = isComplete
+        self.stopsOnErrorOutput = stopsOnErrorOutput
         self.timeout = timeout
         self.searchPath = searchPath
     }
@@ -248,13 +255,15 @@ private final class ProcessRun: @unchecked Sendable {
             finishIfDone()
             return
         }
-        enum Outcome { case more, complete, tooLarge }
+        enum Outcome { case more, complete, stopNow, tooLarge }
         let outcome: Outcome = state.withLock { state in
             guard state.result == nil else { return .more }
             if isError {
                 let room = ProcessRunner.errorOutputBudget - state.errorOutput.count
                 if room > 0 { state.errorOutput.append(data.prefix(room)) }
-                return .more
+                guard !state.completed, let stops = command.stopsOnErrorOutput, stops(state.errorOutput) else { return .more }
+                state.completed = true
+                return .stopNow
             }
             state.output.append(data)
             if state.output.count > ProcessRunner.outputBudget { return .tooLarge }
@@ -265,6 +274,7 @@ private final class ProcessRun: @unchecked Sendable {
         switch outcome {
         case .more: break
         case .tooLarge: finish(.outputTooLarge)
+        case .stopNow: finishWithOutput()
         case .complete:
             closeInput()
             // The command should exit now that its input ended; if it

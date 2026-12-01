@@ -25,19 +25,24 @@ enum Antigravity: ProviderAdapter, CLIQuery {
             executable: executable,
             arguments: ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"],
             isComplete: Self.hasCompleteReport,
+            stopsOnErrorOutput: Self.hasAuthPrompt,
             timeout: timeout,
             searchPath: searchPath
         )
     }
 
     /// True once `agy` has printed its JSON report, or an interactive login
-    /// prompt (when signed out, `agy -p` otherwise blocks for 60 seconds
-    /// waiting for an OAuth code). Stopping early keeps the output so
-    /// `answer(to:)` reports signed out instead of timed out.
+    /// prompt on stdout.
     private static func hasCompleteReport(_ output: Data) -> Bool {
         if let report = try? JSONDecoder().decode(Report.self, from: output), report.status != nil {
             return true
         }
+        return hasAuthPrompt(output)
+    }
+
+    /// True once `agy` prints its interactive OAuth login prompt (which
+    /// otherwise blocks for 60 seconds waiting for an authorization code).
+    private static func hasAuthPrompt(_ output: Data) -> Bool {
         let text = String(decoding: output, as: UTF8.self).lowercased()
         return text.contains("authentication required") || text.contains("waiting for authentication")
     }

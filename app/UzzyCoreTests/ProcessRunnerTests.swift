@@ -87,6 +87,23 @@ struct ProcessRunnerTests {
         #expect(result == .finished(status: 0, output: Data("{\"status\":\"SUCCESS\"}\n".utf8), errorOutput: Data()))
     }
 
+    @Test func stopsOnErrorOutputEndsABlockingCommandEarly() async {
+        let command = Command(
+            executable: shell,
+            arguments: ["-c", #"echo "Authentication required" >&2; sleep 30"#],
+            stopsOnErrorOutput: { String(decoding: $0, as: UTF8.self).contains("Authentication required") },
+            timeout: .seconds(10)
+        )
+
+        let result = await ProcessRunner().run(command)
+
+        guard case .finished(_, _, let errorOutput) = result else {
+            Issue.record("Expected finished with error output, got \(result)")
+            return
+        }
+        #expect(String(decoding: errorOutput, as: UTF8.self).contains("Authentication required"))
+    }
+
     @Test func aCommandThatTakesTooLongIsStopped() async {
         let start = ContinuousClock.now
         let result = await ProcessRunner().run(sh("sleep 30", timeout: .milliseconds(300)))
