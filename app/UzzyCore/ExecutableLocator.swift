@@ -60,9 +60,7 @@ public actor ExecutableLocator: ExecutableLocating {
     }
 
     public func searchPath() async -> [String] {
-        let generation = cacheGeneration.withLock { $0 }
-        let shellPath = cachedPathGeneration == generation ? (loginShellPath ?? []) : []
-        return (knownDirectories + shellPath).uniqued()
+        (knownDirectories + (loginShellPath ?? [])).uniqued()
     }
 
     /// `PATH`, then where CLIs and interpreters are usually installed, in that

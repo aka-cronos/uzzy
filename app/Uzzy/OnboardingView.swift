@@ -36,6 +36,7 @@ final class OnboardingModel {
     private var userModifiedSelection = false
     private var detectionRunID = UUID()
     private var detectionTask: Task<Set<Provider>, Never>?
+    private var skipTask: Task<Void, Never>?
 
     init(
         core: UsageCore,
@@ -54,6 +55,8 @@ final class OnboardingModel {
     /// Resets the flow to Step 1 and scans this Mac for installed providers.
     func start() {
         detectionTask?.cancel()
+        skipTask?.cancel()
+        skipTask = nil
         step = .pickTools
         rowFeedback = [:]
         signingInProviders = []
@@ -103,6 +106,11 @@ final class OnboardingModel {
         detectionTask?.cancel()
         detectionTask = nil
         isDetecting = false
+        if actions.isCursorInstalled() {
+            detectedProviders.insert(.cursor)
+        } else {
+            detectedProviders.remove(.cursor)
+        }
         hadSavedPreferences = true
         savedEnabledSnapshot = selectedProviders
         rowFeedback = [:]
@@ -141,8 +149,10 @@ final class OnboardingModel {
         guard !isFinishing else { return }
         isFinishing = true
         if !hadSavedPreferences, let task = detectionTask {
-            Task {
+            let runID = detectionRunID
+            skipTask = Task {
                 let detected = await task.value
+                guard !Task.isCancelled, detectionRunID == runID else { return }
                 let finalSelection = OnboardingSelection.skipSelection(
                     hasSavedPreferences: false,
                     savedEnabled: savedEnabledSnapshot,
@@ -150,6 +160,7 @@ final class OnboardingModel {
                 )
                 persistSelection(finalSelection)
                 OnboardingPreferences.markCompleted(in: defaults)
+                skipTask = nil
                 onComplete(alreadyClosing)
             }
             return

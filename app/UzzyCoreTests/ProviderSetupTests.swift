@@ -156,7 +156,7 @@ struct ProviderSetupTests {
         let customBin = root.appending(path: "custom/bin", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: customBin, withIntermediateDirectories: true)
 
-        let runner = MutableOutputRunner(output: "\n__UZZY_PATH__/usr/bin__UZZY_PATH__\n")
+        let runner = MutableOutputRunner(output: "\n__UZZY_PATH__/custom/shell/bin__UZZY_PATH__\n")
         let locator = ExecutableLocator(
             environment: ["PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh"],
             home: root,
@@ -177,8 +177,11 @@ struct ProviderSetupTests {
         await runner.setOutput("\n__UZZY_PATH__\(customBin.path(percentEncoded: false))__UZZY_PATH__\n")
 
         locator.invalidateCache()
+        // searchPath retains the last login-shell PATH until shellDirectories re-reads.
+        #expect(await locator.searchPath().contains("/custom/shell/bin"))
         #expect(await locator.locate("mytool") == tool)
         #expect(await runner.calls == 2)
+        #expect(await locator.searchPath().contains(customBin.path(percentEncoded: false)))
     }
 
     @MainActor
