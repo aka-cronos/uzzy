@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app.jpg" width="420" alt="The Uzzy panel open from the menu bar, with one card each for Claude, Codex and Cursor and each account's plan next to its title. Each usage limit has its own bar, its used percentage and its reset time.">
+  <img src="docs/images/app.jpg" width="420" alt="The Uzzy panel open from the menu bar, with one card each for Claude, Codex, Cursor and Antigravity and each account's plan next to its title. Each usage limit has its own bar, its used percentage and its reset time.">
 </p>
 
 ## Why Uzzy
@@ -30,7 +30,7 @@ Keep using Claude, Codex, Cursor and Antigravity. Uzzy brings their usage limits
 - **Different limits stay different.** Check each usage limit («5 horas», «Semanal», «Cursor Models», «Gemini · Semanal»…) on its own, with its reset in local time, a countdown and how long ago it was last read. A limit you haven't used yet shows no reset, since its period only starts with your first use. Five-hour and weekly limits are never blended into one number, and usage credits, credit balances and banked resets are shown next to them.
 - **Checks while you look.** Uzzy refreshes readings as you open the panel (unless the last reading is under five minutes old), then every five minutes while it stays open, and on demand with the refresh button. Close it and the requests stop, unless you turn on background refresh in Settings.
 - **Alerts, if you want them.** With background refresh on, Uzzy checks your usage limits every 5, 10, 15 or 30 minutes while the panel is closed, reusing the session it last read when you opened the panel, so it never asks for Keychain access on its own. It can notify you when a usage limit nears a threshold you choose, when it reaches 100%, and when a limit at 100% resets and can be used again. Everything is off until you turn it on.
-- **Missing doesn’t mean zero.** If a CLI isn't installed or signed in, a session expires or a provider can’t be reached, Uzzy tells you what happened (CLI not found, not signed in, expired session, offline, incompatible response…) and the other providers keep working. Sign in again in the CLI or app and click Refresh. When a refresh fails, the card keeps the last valid reading and marks it as out of date.
+- **Missing doesn’t mean zero.** If a CLI isn't installed or signed in, a session expires or a provider can’t be reached, Uzzy tells you what happened (CLI not found, not signed in, expired session, offline, incompatible response…) and the other providers keep working. Setup cards include direct actions to **Install**, **Sign in**, **Allow Access** or **Turn off** the provider. When a refresh fails, the card keeps the last valid reading and marks it as out of date.
 - **Native settings.** Organized into three tabs (General, Providers and Notifications) so you can choose whether the cards show how much is used or left, pick how detailed the countdown to a reset is and whether the resets available on an account are shown, turn the daily check for updates on or off, turn each provider on or off or change the order of the cards, and configure background refresh and usage limit alerts. The installed version and build are shown at the bottom of General.
 - **Your language.** The interface follows the system language: English or Spanish.
 
@@ -58,9 +58,9 @@ Each card also shows the account's plan next to its title, e.g. «Claude · Max�
 For Claude, Codex and Antigravity, Uzzy runs the official CLI you already have and reads the usage report it prints. Each CLI keeps and renews its own sign-in; Uzzy never reads their credentials or token files, and never contacts Anthropic, OpenAI or Google itself.
 
 - Each run is short and one-shot: it starts no chat, keeps no session and uses no tokens. Claude Code and Codex answer over standard input and output, and Uzzy closes their input as soon as the answer arrives.
-- An app opened from the Finder doesn't get your terminal's `PATH`, so Uzzy looks for `claude`, `codex` and `agy` in `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and the shims of mise, asdf and nvm, and then in the `PATH` your login shell sets up, read once per launch.
+- An app opened from the Finder doesn't get your terminal's `PATH`, so Uzzy looks for `claude`, `codex` and `agy` in `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.gemini/bin`, common Node/JS runtime directories (Volta, fnm, pnpm, Bun) and the shims of mise, asdf and nvm. Only if a CLI isn't found in those known directories does Uzzy ask your login shell for its `PATH` (cached until you click Refresh).
 - Each run starts in a temporary folder, never one of your projects, has a time limit, and is stopped with every process it started when it ends, times out, or the panel closes while background refresh is off. Nothing is left running.
-- If a CLI isn't installed or isn't signed in, its card says so; the other cards keep working.
+- If a CLI isn't installed or isn't signed in, its card says so and offers **Install**, **Sign in** (which opens Terminal with a temporary self-cleaning `.command` script for that CLI) or **Turn off**; the other cards keep working.
 
 Since Cursor 3.27, Cursor encrypts its session in `state.vscdb` with a key it keeps in the Keychain (`Cursor Safe Storage`, account `Cursor`). That key also protects Cursor's other secrets, such as its MCP sign-ins, so Uzzy never reads it on its own:
 
@@ -76,7 +76,7 @@ Since Cursor 3.27, Cursor encrypts its session in `state.vscdb` with a key it ke
 - Turning a provider off stops its CLI if it is running and drops everything Uzzy held of it (its session, account and figures) at once; turning it on reads it again.
 - Uzzy itself only connects to `api2.cursor.sh` to read Cursor's usage limits, plan and credit balance, and to `api.github.com` once a day to ask for the latest version. The CLIs connect to their own providers, as they do when you use them. That check sends no token and nothing about you or your usage, and you can turn it off in Settings. No telemetry and no server of its own.
 - Usage data lives only in memory; nothing is written to disk.
-- Display magnitude, countdown style, whether to show resets available, which providers are turned on, provider order, background refresh and usage limit alert preferences, whether to check for updates and whether you allowed access to Cursor's key are stored in local `UserDefaults`; they contain no usage data, token, email or account identifier.
+- Display magnitude, countdown style, whether to show resets available, which providers are turned on, provider order, background refresh and usage limit alert preferences, whether to check for updates, whether you allowed access to Cursor's key and initial setup state are stored in local `UserDefaults`; they contain no usage data, token, email or account identifier.
 
 ## Install
 
