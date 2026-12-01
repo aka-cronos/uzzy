@@ -176,6 +176,7 @@ struct AntigravityPanelTests {
         #expect(command.arguments == ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"])
         #expect(command.input.isEmpty)
         #expect(command.isComplete?(Samples.antigravityUsageResponse) == true)
+        #expect(command.isComplete?(Data("Authentication required. Please visit the URL to log in:\n".utf8)) == true)
         #expect(command.isComplete?(Data("{\"status\":".utf8)) == false)
         #expect(command.searchPath == ["/usr/local/bin"])
     }
@@ -184,6 +185,13 @@ struct AntigravityPanelTests {
         let output = String(decoding: Samples.antigravityUsageResponse, as: UTF8.self)
 
         #expect(Antigravity.answer(to: finished(output)) == .json(Samples.antigravityUsageResponse))
+    }
+
+    @Test func anInteractiveAuthPromptWithTimeoutTextReportsNotSignedIn() {
+        let prompt = "Authentication required. Please visit the URL to log in:\nWaiting for authentication (timeout 60s)...\n"
+
+        #expect(Antigravity.answer(to: finished("", status: SIGTERM, errorOutput: prompt)) == .failure(.noSession))
+        #expect(Antigravity.answer(to: finished(prompt, status: SIGTERM)) == .failure(.noSession))
     }
 
     @Test(arguments: [

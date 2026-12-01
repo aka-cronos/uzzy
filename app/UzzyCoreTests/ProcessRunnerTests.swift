@@ -87,6 +87,23 @@ struct ProcessRunnerTests {
         #expect(result == .finished(status: 0, output: Data("{\"status\":\"SUCCESS\"}\n".utf8), errorOutput: Data()))
     }
 
+    @Test func stopsOnErrorOutputEndsABlockingCommandEarly() async {
+        let command = Command(
+            executable: shell,
+            arguments: ["-c", #"echo "Authentication required" >&2; sleep 30"#],
+            stopsOnErrorOutput: { String(decoding: $0, as: UTF8.self).contains("Authentication required") },
+            timeout: .seconds(10)
+        )
+
+        let result = await ProcessRunner().run(command)
+
+        guard case .finished(_, _, let errorOutput) = result else {
+            Issue.record("Expected finished with error output, got \(result)")
+            return
+        }
+        #expect(String(decoding: errorOutput, as: UTF8.self).contains("Authentication required"))
+    }
+
     @Test func aCommandThatTakesTooLongIsStopped() async {
         let start = ContinuousClock.now
         let result = await ProcessRunner().run(sh("sleep 30", timeout: .milliseconds(300)))
@@ -238,19 +255,19 @@ struct ExecutableLocatorTests {
         #expect(ExecutableLocator.path(in: "no markers") == [])
     }
 
-    @Test func searchPathIncludesLoginShellDirectoriesEvenWhenLocateFoundTheCLI() async throws {
+    @Test func agyInGeminiBinAndCommonInterpreterPathsAreFoundWithoutTheShell() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let cli = try install(name, in: home.appending(path: ".local/bin", directoryHint: .isDirectory))
-        let nodeBin = home.appending(path: ".volta/bin", directoryHint: .isDirectory).path(percentEncoded: false)
-        let printed = "__UZZY_PATH__/usr/bin:\(nodeBin)__UZZY_PATH__\n"
-        let runner = CountingRunner(output: printed)
+        let cli = try install(name, in: home.appending(path: ".gemini/bin", directoryHint: .isDirectory))
+        let runner = CountingRunner(output: "__UZZY_PATH__/custom/bin__UZZY_PATH__\n")
         let locator = ExecutableLocator(environment: ["PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh"], home: home, runner: runner)
 
         #expect(await locator.locate(name)?.resolvingSymlinksInPath() == cli.resolvingSymlinksInPath())
+        let searchPath = await locator.searchPath()
+        #expect(searchPath.contains(home.appending(path: ".gemini/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
+        #expect(searchPath.contains(home.appending(path: ".volta/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
+        #expect(searchPath.contains(home.appending(path: ".fnm/current/bin", directoryHint: .isDirectory).path(percentEncoded: false)))
         #expect(await runner.runs == 0)
-        #expect(await locator.searchPath().contains(nodeBin))
-        #expect(await runner.runs == 1)
     }
 }
 

@@ -25,16 +25,26 @@ enum Antigravity: ProviderAdapter, CLIQuery {
             executable: executable,
             arguments: ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"],
             isComplete: Self.hasCompleteReport,
+            stopsOnErrorOutput: Self.hasAuthPrompt,
             timeout: timeout,
             searchPath: searchPath
         )
     }
 
-    /// True once `agy` has printed its JSON report, so a lingering process
-    /// does not lose the usage already received.
+    /// True once `agy` has printed its JSON report, or an interactive login
+    /// prompt on stdout.
     private static func hasCompleteReport(_ output: Data) -> Bool {
-        guard let report = try? JSONDecoder().decode(Report.self, from: output) else { return false }
-        return report.status != nil
+        if let report = try? JSONDecoder().decode(Report.self, from: output), report.status != nil {
+            return true
+        }
+        return hasAuthPrompt(output)
+    }
+
+    /// True once `agy` prints its interactive OAuth login prompt (which
+    /// otherwise blocks for 60 seconds waiting for an authorization code).
+    private static func hasAuthPrompt(_ output: Data) -> Bool {
+        let text = String(decoding: output, as: UTF8.self).lowercased()
+        return text.contains("authentication required") || text.contains("waiting for authentication")
     }
 
     /// `agy`'s JSON report when it says `SUCCESS` and holds the command's
@@ -42,6 +52,9 @@ enum Antigravity: ProviderAdapter, CLIQuery {
     static func answer(to result: CommandResult) -> HTTPResult {
         guard case .finished(let status, let output, let errorOutput) = result else {
             return CLIQueries.answer(toUnfinished: result)
+        }
+        if hasAuthPrompt(output) || hasAuthPrompt(errorOutput) {
+            return .failure(.noSession)
         }
         guard let report = try? JSONDecoder().decode(Report.self, from: output) else {
             // Output that is not a report: a failure if `agy` says so,
