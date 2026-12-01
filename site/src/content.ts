@@ -10,7 +10,7 @@ export const REQUIREMENTS = "macOS 27 · Apple Silicon";
 export const hero = {
   title: "Your AI tools have limits. Checking them shouldn’t be a task",
   subtitle:
-    "See what you’ve used, what’s left and when your usage limits reset for Claude, Codex and Cursor, right in your menu bar.",
+    "See what you’ve used, what’s left and when your usage limits reset for Claude, Codex, Cursor and Antigravity, right in your menu bar.",
 };
 
 export const features = [
@@ -50,10 +50,12 @@ export const features = [
   },
 ];
 
+/** How Uzzy reads each provider: its official CLI, or Cursor's endpoint. */
 export const providers = [
-  { name: "Claude", hosts: ["api.anthropic.com"] },
-  { name: "Codex", hosts: ["chatgpt.com"] },
-  { name: "Cursor", hosts: ["api2.cursor.sh"] },
+  { name: "Claude", via: "claude -p", kind: "cli" as const },
+  { name: "Codex", via: "codex app-server", kind: "cli" as const },
+  { name: "Cursor", via: "api2.cursor.sh", kind: "host" as const },
+  { name: "Antigravity", via: "agy -p /usage", kind: "cli" as const },
 ];
 
 export type SettingsTabId = "general" | "providers" | "notifications";
@@ -99,7 +101,7 @@ export const settingsTabs: {
     items: [
       {
         title: "Only the tools you use",
-        body: "Use one, two or all three. Turned-off providers get no card and Uzzy never reads their sessions.",
+        body: "Use one, two, three or all four. Turned-off providers get no card and Uzzy never runs or reads them.",
       },
       {
         title: "Your order",
@@ -139,7 +141,7 @@ export const faqs = [
   {
     question: "Where do the numbers come from?",
     answer:
-      "Uzzy reads the local sessions on your Mac in read-only mode and calls the same endpoints the official apps use. Usage percentages and reset times come straight from each provider, never estimated or scraped.",
+      "For Claude, Codex and Antigravity, Uzzy asks their official CLIs (claude, codex and agy) for a usage report, in a short run that starts no chat and uses no tokens. For Cursor, it reads Cursor’s local session in read-only mode and calls the endpoint the Cursor app uses. Usage percentages and reset times come straight from each provider, never estimated or scraped.",
   },
   {
     question: "Can it alert me before I reach a usage limit?",
@@ -152,9 +154,9 @@ export const faqs = [
       "No. Usage readings stay in memory only and are never written to disk. Only your preferences are saved locally. There is no Uzzy server and no telemetry.",
   },
   {
-    question: "What happens if a provider changes its endpoint?",
+    question: "What happens if a provider changes its CLI or endpoint?",
     answer:
-      "Because Uzzy uses undocumented endpoints, a provider can change them without notice. When that happens, Uzzy explains the error and keeps your last reading marked out of date instead of showing 0%. I work on a fix as soon as possible and ship an update once one is found.",
+      "A CLI’s usage report and Cursor’s undocumented endpoint can change without notice. When that happens, Uzzy explains the error and keeps your last reading marked out of date instead of showing 0%. I work on a fix as soon as possible and ship an update once one is found.",
   },
   {
     question: "How do I update Uzzy?",
@@ -164,4 +166,4 @@ export const faqs = [
 ];
 
 export const disclaimer =
-  "Uzzy is an independent project, not affiliated with, endorsed or sponsored by Anthropic, OpenAI or Anysphere. It reads usage limits through undocumented endpoints that may change without notice.";
+  "Uzzy is an independent project, not affiliated with, endorsed or sponsored by Anthropic, OpenAI, Anysphere or Google. It reads Claude, Codex and Antigravity usage limits through their official CLIs and Cursor’s through an undocumented endpoint, and either may change without notice.";

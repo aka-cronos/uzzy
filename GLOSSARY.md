@@ -6,7 +6,7 @@ Uzzy shows the subscription quotas of AI services and when they reset.
 
 **Copy**:
 Any text a person reads about Uzzy: the app, the uzzy.app site, the README and the social images. The Spanish and English terms below apply to all of it.
-Marketing copy (the site, the README, the social images and the repo description) says «AI usage limits», without «subscription». While the list of providers is closed, no copy claims coverage beyond it with «every» or «all» about providers or usage limits; it names Claude, Codex and Cursor instead. Counting the closed list is fine, e.g. «one, two or all three».
+Marketing copy (the site, the README, the social images and the repo description) says «AI usage limits», without «subscription». While the list of providers is closed, no copy claims coverage beyond it with «every» or «all» about providers or usage limits; it names Claude, Codex, Cursor and Antigravity instead. Counting the closed list is fine, e.g. «one, two or all four».
 _Avoid_: Treating marketing text as exempt from the glossary; «subscription» in marketing copy; «every provider», «every usage limit», «all your limits».
 
 **Subscription quota**:
@@ -40,7 +40,7 @@ The interval a quota's usage and limit belong to. Quotas with different periods 
 _Avoid_: Calendar month (when it is a billing cycle), combined period.
 
 **Quota bag**:
-A share of a subscription the provider names and limits on its own, e.g. Cursor's «Cursor Models» and «Other Models» within one billing cycle. Bags of the same period are still separate quotas.
+A share of a subscription the provider names and limits on its own, e.g. Cursor's «Cursor Models» and «Other Models» within one billing cycle, or Antigravity's model groups («Gemini», «Claude and GPT»), each with its own 5-hour and weekly limit. Bags of the same period are still separate quotas.
 _Avoid_: Total, combined quota.
 
 **Calculated value**:
@@ -48,11 +48,15 @@ A quota value derived from other valid data of that same quota, account, unit an
 _Avoid_: Provider-reported value (when it is calculated), estimate (for an exact calculation).
 
 **Session**:
-The sign-in an official app (Claude Code, Codex CLI, Cursor) keeps on this Mac, which Uzzy reuses read-only to query quotas. It can be missing, expired (rejected by the provider), inaccessible (access denied by the user), in an unknown format, or without subscription quotas (e.g. Codex CLI signed in with an API key).
+The sign-in an official app keeps on this Mac. For Claude, Codex and Antigravity it is the sign-in of the **official CLI**, which Uzzy never reads: it asks the CLI instead. For Cursor it is the session Cursor keeps, which Uzzy reuses read-only to query quotas. It can be missing, expired (rejected by the provider), inaccessible (access denied by the user), in an unknown format, or without subscription quotas (e.g. Codex CLI signed in with an API key).
 _Avoid_: Login, account (the account is the identity behind a session), the 5-hour quota period.
 
+**Official CLI**:
+A provider's own command-line tool that Uzzy asks for the usage limits: Claude Code (`claude`), Codex CLI (`codex`) and the Antigravity CLI (`agy`). Uzzy runs it briefly in a mode that starts no chat and uses no tokens, reads the usage report it prints, and stops it; the CLI keeps and renews its own sign-in. It can be missing (not installed where Uzzy looks), signed out, or fail. In Spanish and English copy it is «CLI».
+_Avoid_: Daemon, server, API (the CLI is not called over the network by Uzzy); «session» for the CLI itself.
+
 **Account**:
-The provider identity behind a session, e.g. Claude Code's account UUID. Every last valid reading belongs to the account whose session produced it.
+The provider identity behind a session, e.g. the Cursor account a session belongs to, or the account an official CLI is signed in to. Every last valid reading belongs to the account whose session produced it.
 _Avoid_: User, profile, session (the session is how Uzzy reaches the account).
 
 **Plan**:

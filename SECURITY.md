@@ -1,6 +1,6 @@
 # Security policy
 
-Uzzy reads the sessions of Claude Code, Codex CLI and Cursor on your Mac, so a bug that leaks a token, writes a credential or sends data anywhere other than the providers' own endpoints is a security issue.
+Uzzy runs the official Claude Code, Codex and Antigravity CLIs and reads Cursor's session on your Mac, so a bug that leaks a token, reads a CLI's credentials, writes a credential, leaves a CLI process running or sends data anywhere other than the providers' own endpoints is a security issue.
 
 ## Reporting a vulnerability
 
