@@ -7,6 +7,7 @@ const LOGOS: Record<string, string> = {
   Claude: "/cover/claude.svg",
   Codex: "/cover/codex.svg",
   Cursor: "/cover/cursor.svg",
+  Antigravity: "/cover/antigravity.svg",
 };
 
 const FINDER_MENUS = ["File", "Edit", "View", "Go", "Window", "Help"] as const;

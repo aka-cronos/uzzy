@@ -6,12 +6,13 @@ const LOGOS: Record<string, string> = {
   Claude: "/cover/claude.svg",
   Codex: "/cover/codex.svg",
   Cursor: "/cover/cursor.svg",
+  Antigravity: "/cover/antigravity.svg",
 };
 
 const onLight = (name: string) => (name === "Claude" ? "" : "invert");
 
-/* Normalized horizontal anchor positions (matching 140, 340, 540 in a 680px canvas) */
-const PROVIDER_FRACTIONS = [140 / 680, 340 / 680, 540 / 680] as const;
+/* Normalized horizontal anchor positions (matching 100, 260, 420, 580 in a 680px canvas) */
+const PROVIDER_FRACTIONS = [100 / 680, 260 / 680, 420 / 680, 580 / 680] as const;
 const DIAGRAM_HEIGHT = 314;
 
 const WIRE_STYLE = {
@@ -44,13 +45,14 @@ export function ProvidersSection() {
 
   const stemPath = `M ${cx} 88 V 143`;
   const leftBusPath = `M ${cx} 186 Q ${cx} 198 ${cx - r} 198 H ${xs[0] + r} Q ${xs[0]} 198 ${xs[0]} 210 V 230`;
-  const rightBusPath = `M ${cx} 186 Q ${cx} 198 ${cx + r} 198 H ${xs[2] - r} Q ${xs[2]} 198 ${xs[2]} 210 V 230`;
-  const innerBranchesPath = `M ${xs[1]} 186 V 230`;
+  const rightBusPath = `M ${cx} 186 Q ${cx} 198 ${cx + r} 198 H ${xs[3] - r} Q ${xs[3]} 198 ${xs[3]} 210 V 230`;
+  const innerBranchesPath = `M ${xs[1]} 198 V 230 M ${xs[2]} 198 V 230`;
 
   const branchMotionPaths = [
     `M ${cx} 143 V 186 Q ${cx} 198 ${cx - r} 198 H ${xs[0] + r} Q ${xs[0]} 198 ${xs[0]} 210 V 230`,
-    `M ${cx} 143 V 230`,
-    `M ${cx} 143 V 186 Q ${cx} 198 ${cx + r} 198 H ${xs[2] - r} Q ${xs[2]} 198 ${xs[2]} 210 V 230`,
+    `M ${cx} 143 V 186 Q ${cx} 198 ${cx - r} 198 H ${xs[1]} V 230`,
+    `M ${cx} 143 V 186 Q ${cx} 198 ${cx + r} 198 H ${xs[2]} V 230`,
+    `M ${cx} 143 V 186 Q ${cx} 198 ${cx + r} 198 H ${xs[3] - r} Q ${xs[3]} 198 ${xs[3]} 210 V 230`,
   ];
 
   return (
@@ -60,12 +62,13 @@ export function ProvidersSection() {
           Your tools already know you
         </h2>
         <p className="mt-4 leading-relaxed text-slate-600 text-pretty">
-          Uzzy reuses the existing sessions on your Mac to check usage limits directly with each
-          provider. No extra sign-in, no API keys, no Uzzy server, and readings stay in memory only.
+          Uzzy asks the Claude Code, Codex and Antigravity CLIs you already use for their usage
+          limits, and reads Cursor’s existing session. No extra sign-in, no API keys, no Uzzy server,
+          and readings stay in memory only.
         </p>
       </div>
 
-      {/* Connected SVG node diagram: Uzzy U tile -> stacked Mac sessions / Read-only bridge -> 4 square provider logos */}
+      {/* Connected SVG node diagram: Uzzy U tile -> stacked On your Mac / CLIs bridge -> 4 square provider logos */}
       <div
         ref={diagramRef}
         className="relative mx-auto mt-12 h-[314px] w-full max-w-[680px]"
@@ -84,7 +87,7 @@ export function ProvidersSection() {
           }}
         />
 
-        {/* 1:1 pixel SVG paths + animated data pulses (Uzzy -> Mac sessions -> 4 providers -> Mac sessions -> Uzzy) */}
+        {/* 1:1 pixel SVG paths + animated data pulses (Uzzy -> On your Mac -> 4 providers -> On your Mac -> Uzzy) */}
         <svg
           aria-hidden="true"
           viewBox={`0 0 ${width} ${DIAGRAM_HEIGHT}`}
@@ -111,7 +114,7 @@ export function ProvidersSection() {
             {...WIRE_STYLE}
           />
 
-          {/* Animated pulse dots: Uzzy -> Mac sessions -> 4 providers -> Mac sessions -> Uzzy */}
+          {/* Animated pulse dots: Uzzy -> On your Mac -> 4 providers -> On your Mac -> Uzzy */}
           <g key={width} className="motion-reduce:hidden">
             <circle
               r="3.2"
@@ -220,21 +223,21 @@ export function ProvidersSection() {
           </div>
         </div>
 
-        {/* Central bridge pill: stacked column (Mac sessions / Read-only) with animate-ping green dot */}
+        {/* Central bridge pill: stacked column (On your Mac / CLIs, read-only) with animate-ping green dot */}
         <div className="absolute top-[143px] left-1/2 z-20 flex h-[46px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-2xl border border-slate-300/90 bg-white px-4 text-center shadow-[0_8px_20px_-8px_rgb(15_23_42/0.14)]">
           <span className="inline-flex items-center gap-1.5 text-xs leading-tight font-semibold whitespace-nowrap text-slate-900">
             <span className="relative flex size-1.5" aria-hidden="true">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
               <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
             </span>
-            Mac sessions
+            On your Mac
           </span>
           <span className="text-[11px] leading-tight font-medium whitespace-nowrap text-slate-500">
-            Read-only
+            CLIs · Read-only
           </span>
         </div>
 
-        {/* Bottom row: 4 square logo-only provider tiles with host-only tooltips */}
+        {/* Bottom row: 4 square logo-only provider tiles with CLI or host tooltips */}
         <ul aria-label="Supported providers" className="contents">
           {c.providers.map((p, idx) => {
             const isOpen = activeNode === p.name;
@@ -261,7 +264,9 @@ export function ProvidersSection() {
               >
                 <button
                   type="button"
-                  aria-label={`${p.name}: connects to ${p.hosts.join(" and ")}`}
+                  aria-label={
+                    p.kind === "cli" ? `${p.name}: runs ${p.via} on your Mac` : `${p.name}: connects to ${p.via}`
+                  }
                   aria-describedby={`provider-tooltip-${p.name.toLowerCase()}`}
                   onClick={() => setActiveNode((prev) => (prev === p.name ? null : p.name))}
                   onKeyDown={(e) => {
@@ -299,7 +304,7 @@ export function ProvidersSection() {
                     className={`absolute -top-1 size-2 rotate-45 bg-slate-900 ${arrowAlign}`}
                   />
                   <code className="font-mono text-[11px] text-slate-200">
-                    {p.hosts.join(" · ")}
+                    {p.via}
                   </code>
                 </div>
               </li>
