@@ -291,6 +291,7 @@ struct OnboardingView: View {
         } action: { size in
             heightChanged(size.step, size.height)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 

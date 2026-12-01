@@ -14,7 +14,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         self.sizedStep = model.step
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: OnboardingView.width, height: 0),
+            contentRect: NSRect(x: 0, y: 0, width: OnboardingView.width, height: 480),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -29,12 +29,12 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
         let relay = OnboardingHeightRelay()
         let hostingView = NSHostingView(rootView: OnboardingView(model: model) { step, height in
-            relay.action?(step, height)
+            relay.report(step: step, height: height)
         })
         hostingView.sizingOptions = []
         hostingView.translatesAutoresizingMaskIntoConstraints = false
 
-        let background = NSVisualEffectView()
+        let background = FlippedVisualEffectView()
         background.material = .windowBackground
         background.blendingMode = .behindWindow
         background.state = .followsWindowActiveState
@@ -47,9 +47,12 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         ])
         window.contentView = background
 
-        window.setContentSize(NSSize(width: OnboardingView.width, height: hostingView.fittingSize.height))
-        window.center()
+        window.setContentSize(NSSize(width: OnboardingView.width, height: max(hostingView.fittingSize.height, 420)))
         relay.action = { [weak self] step, height in self?.fit(height: height, for: step) }
+        if let latest = relay.latest {
+            fit(height: latest.height, for: latest.step)
+        }
+        window.center()
     }
 
     @available(*, unavailable)
@@ -104,5 +107,18 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
 @MainActor
 private final class OnboardingHeightRelay {
+    var latest: (step: OnboardingStep, height: CGFloat)?
     var action: ((OnboardingStep, CGFloat) -> Void)?
+
+    func report(step: OnboardingStep, height: CGFloat) {
+        latest = (step, height)
+        action?(step, height)
+    }
+}
+
+/// Top-left origin visual effect container so resizing the window from its
+/// bottom edge keeps SwiftUI content anchored cleanly beneath the transparent
+/// titlebar.
+private final class FlippedVisualEffectView: NSVisualEffectView {
+    override var isFlipped: Bool { true }
 }
