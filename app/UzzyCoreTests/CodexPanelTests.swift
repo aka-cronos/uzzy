@@ -383,7 +383,8 @@ struct CodexAppServerTests {
         #expect(methods == ["initialize", "initialized", "account/read", "account/rateLimits/read"])
         let isComplete = try #require(command.isComplete)
         #expect(!isComplete(Data((initialized + "\n" + chatGPT).utf8)))
-        #expect(isComplete(Data(#"{"id": 3, "result": {}}"#.utf8)))
+        #expect(!isComplete(Data(#"{"id": 3, "result": {}}"#.utf8)))
+        #expect(isComplete(Data((chatGPT + "\n" + #"{"id": 3, "result": {}}"#).utf8)))
         #expect(isComplete(Data(#"{"id": 1, "error": {"code": -32600, "message": "bad"}}"#.utf8)))
     }
 
@@ -412,6 +413,7 @@ struct CodexAppServerTests {
 
     @Test(arguments: [
         ("You are not logged in", HTTPResult.failure(.noSession)),
+        ("chatgpt authentication required", .failure(.sessionWithoutSubscriptionQuotas)),
         ("error sending request: network unreachable", .networkError),
         ("something unexpected", .failure(.cliFailed)),
     ])
@@ -422,6 +424,8 @@ struct CodexAppServerTests {
 
     @Test func noAnswerAtAllReadsItsErrorOutput() {
         #expect(Codex.answer(to: finished([], status: 1, errorOutput: "failed to connect: dns error")) == .networkError)
+        #expect(Codex.answer(to: finished([], status: 2, errorOutput: "Usage: codex [OPTIONS]\nCommands:\n  login  Manage login")) == .failure(.cliFailed))
+        #expect(Codex.answer(to: finished([#"{"id": 1, "error": {"code": -32600, "message": "bad init"}}"#], status: 0, errorOutput: "run codex login")) == .failure(.cliFailed))
         #expect(Codex.answer(to: finished([], status: 1)) == .failure(.cliFailed))
         #expect(Codex.answer(to: .timedOut) == .timeout)
     }

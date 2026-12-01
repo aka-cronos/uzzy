@@ -43,12 +43,15 @@ enum Codex: ProviderAdapter, CLIQuery {
             arguments: ["app-server"],
             input: input,
             isComplete: { output in
-                // The rate limits answer last; a failed `initialize` ends
-                // the conversation early.
-                CLIQueries.objects(in: output).contains { message in
-                    let id = message["id"] as? Int
-                    return id == RequestID.rateLimits || (id == RequestID.initialize && message["error"] != nil)
+                // Wait for both `account/read` and `account/rateLimits/read`
+                // so account-type checks never get skipped when id 3 arrives
+                // first; a failed `initialize` ends the conversation early.
+                let responses = CLIQueries.objects(in: output).filter { $0["method"] == nil }
+                if responses.contains(where: { $0["id"] as? Int == RequestID.initialize && $0["error"] != nil }) {
+                    return true
                 }
+                let ids = Set(responses.compactMap { $0["id"] as? Int })
+                return ids.contains(RequestID.account) && ids.contains(RequestID.rateLimits)
             },
             timeout: timeout,
             searchPath: searchPath
@@ -71,14 +74,26 @@ enum Codex: ProviderAdapter, CLIQuery {
             guard details["type"] as? String == "chatgpt" else { return .failure(.sessionWithoutSubscriptionQuotas) }
         }
         guard let rateLimits = response(RequestID.rateLimits) else {
-            let error = response(RequestID.initialize)?["error"] as? [String: Any]
-            let message = error?["message"] as? String ?? ""
-            return CLIQueries.failure(in: message + "\n" + String(decoding: errorOutput, as: UTF8.self))
+            if let error = response(RequestID.initialize)?["error"] as? [String: Any] {
+                return failure(in: error["message"] as? String ?? "")
+            }
+            let stderr = String(decoding: errorOutput, as: UTF8.self)
+            // CLI help/usage text lists subcommands such as `codex login`;
+            // never mistake a usage dump for a signed-out session.
+            if stderr.lowercased().contains("usage:") { return .failure(.cliFailed) }
+            return failure(in: stderr)
         }
         if let error = rateLimits["error"] as? [String: Any] {
-            return CLIQueries.failure(in: error["message"] as? String ?? "")
+            return failure(in: error["message"] as? String ?? "")
         }
         return rateLimits["result"].map(CLIQueries.success) ?? .failure(.cliFailed)
+    }
+
+    private static func failure(in message: String) -> HTTPResult {
+        if message.lowercased().contains("chatgpt authentication required") {
+            return .failure(.sessionWithoutSubscriptionQuotas)
+        }
+        return CLIQueries.failure(in: message)
     }
 
     /// Returns an error when the response does not have the expected format.
