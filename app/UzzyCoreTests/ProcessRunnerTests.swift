@@ -75,6 +75,18 @@ struct ProcessRunnerTests {
         #expect(result == .finished(status: 0, output: Data("request\n".utf8), errorOutput: Data()))
     }
 
+    @Test func emptyInputClosesAtOnceEvenWithACompletenessCheck() async {
+        let command = sh(
+            #"cat > /dev/null; echo '{"status":"SUCCESS"}'"#,
+            isComplete: { String(decoding: $0, as: UTF8.self).contains("SUCCESS") },
+            timeout: .seconds(5)
+        )
+
+        let result = await ProcessRunner().run(command)
+
+        #expect(result == .finished(status: 0, output: Data("{\"status\":\"SUCCESS\"}\n".utf8), errorOutput: Data()))
+    }
+
     @Test func aCommandThatTakesTooLongIsStopped() async {
         let start = ContinuousClock.now
         let result = await ProcessRunner().run(sh("sleep 30", timeout: .milliseconds(300)))

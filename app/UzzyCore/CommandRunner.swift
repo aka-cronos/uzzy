@@ -130,6 +130,7 @@ private final class ProcessRun: @unchecked Sendable {
         var errorOutputEnded = false
         var exitStatus: Int32?
         var inputClosed = false
+        var completed = false
         var launched = false
         /// The command leads its own process group, so the group can be
         /// stopped as a whole without touching the app's.
@@ -211,7 +212,7 @@ private final class ProcessRun: @unchecked Sendable {
         if !command.input.isEmpty {
             try? input.fileHandleForWriting.write(contentsOf: command.input)
         }
-        if command.isComplete == nil {
+        if command.input.isEmpty || command.isComplete == nil {
             closeInput()
         }
     }
@@ -257,7 +258,8 @@ private final class ProcessRun: @unchecked Sendable {
             }
             state.output.append(data)
             if state.output.count > ProcessRunner.outputBudget { return .tooLarge }
-            guard !state.inputClosed, let isComplete = command.isComplete, isComplete(state.output) else { return .more }
+            guard !state.completed, let isComplete = command.isComplete, isComplete(state.output) else { return .more }
+            state.completed = true
             return .complete
         }
         switch outcome {
