@@ -21,8 +21,11 @@ enum CLIQueries {
 
     /// The CLI a request's `host` names; `nil` for any other.
     static func cli(named host: String?) -> (any CLIQuery.Type)? {
-        if host == Antigravity.host { return Antigravity.self }
-        return nil
+        switch host {
+        case .some(Antigravity.host): return Antigravity.self
+        case .some(Codex.host): return Codex.self
+        default: return nil
+        }
     }
 
     /// The request of a query to `cli`, run by the executable a session

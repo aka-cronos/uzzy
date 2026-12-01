@@ -12,7 +12,7 @@ struct BankedResetTests {
     let transport = ControlledTransport()
     let core: UsageCore
     let windows = """
-        {"primary_window": {"used_percent": 12, "limit_window_seconds": 18000, "reset_at": 1790186400}}
+        {"primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1790186400}}
         """
 
     init() {
@@ -46,7 +46,7 @@ struct BankedResetTests {
 
     /// Opens the panel on a response holding 3 banked resets.
     func showThreeBankedResets() async {
-        await answer(resetCredits: #"{"available_count": 3, "applicable_available_count": 3}"#)
+        await answer(resetCredits: #"{"availableCount": 3, "applicableAvailableCount": 3}"#)
         await openPanel()
         #expect(codexCard()?.bankedResets == 3)
     }
@@ -54,12 +54,12 @@ struct BankedResetTests {
     // MARK: Which count
 
     @Test(arguments: [
-        (#"{"available_count": 1}"#, 1),
-        (#"{"available_count": 12, "applicable_available_count": 0}"#, 12),
-        (#"{"available_count": 9223372036854775807}"#, Int.max),
+        (#"{"availableCount": 1}"#, 1),
+        (#"{"availableCount": 12, "applicableAvailableCount": 0}"#, 12),
+        (#"{"availableCount": 9223372036854775807}"#, Int.max),
         // Integral-valued number literals decode exactly.
-        (#"{"available_count": 2.0}"#, 2),
-        (#"{"available_count": 2e0}"#, 2),
+        (#"{"availableCount": 2.0}"#, 2),
+        (#"{"availableCount": 2e0}"#, 2),
     ])
     func aPositiveIntegerCountIsShown(resetCredits: String, count: Int) async {
         await answer(resetCredits: resetCredits)
@@ -77,17 +77,17 @@ struct BankedResetTests {
         "[]",
         #""3""#,
         "{}",
-        #"{"applicable_available_count": 2}"#,
-        #"{"available_count": null}"#,
-        #"{"available_count": 0}"#,
-        #"{"available_count": -1}"#,
-        #"{"available_count": 1.5}"#,
-        #"{"available_count": 9223372036854775808}"#,
-        #"{"available_count": -9223372036854775809}"#,
-        #"{"available_count": "2"}"#,
-        #"{"available_count": true}"#,
-        #"{"available_count": [2]}"#,
-        #"{"available_count": {"value": 2}}"#,
+        #"{"applicableAvailableCount": 2}"#,
+        #"{"availableCount": null}"#,
+        #"{"availableCount": 0}"#,
+        #"{"availableCount": -1}"#,
+        #"{"availableCount": 1.5}"#,
+        #"{"availableCount": 9223372036854775808}"#,
+        #"{"availableCount": -9223372036854775809}"#,
+        #"{"availableCount": "2"}"#,
+        #"{"availableCount": true}"#,
+        #"{"availableCount": [2]}"#,
+        #"{"availableCount": {"value": 2}}"#,
     ] as [String?])
     func aMissingOrUninterpretableCountIsHiddenAndTheQuotasStillShow(resetCredits: String?) async {
         await answer(resetCredits: resetCredits)
@@ -101,10 +101,10 @@ struct BankedResetTests {
     /// The official clients show the total; the applicable count says
     /// nothing about it, even when the two differ.
     @Test(arguments: [
-        (#"{"available_count": 3}"#, 3),
-        (#"{"available_count": 3, "applicable_available_count": 3}"#, 3),
-        (#"{"available_count": 3, "applicable_available_count": 1}"#, 3),
-        (#"{"available_count": 1, "applicable_available_count": 5}"#, 1),
+        (#"{"availableCount": 3}"#, 3),
+        (#"{"availableCount": 3, "applicableAvailableCount": 3}"#, 3),
+        (#"{"availableCount": 3, "applicableAvailableCount": 1}"#, 3),
+        (#"{"availableCount": 1, "applicableAvailableCount": 5}"#, 1),
     ])
     func theApplicableCountNeverChangesTheCountShown(resetCredits: String, count: Int) async {
         await answer(resetCredits: resetCredits)
@@ -123,7 +123,7 @@ struct BankedResetTests {
 
     @Test func aResponseWithoutQuotasShowsNoBankedResets() async {
         await transport.answer(
-            with: .codex(rateLimit: "null", resetCredits: #"{"available_count": 3}"#), for: .codex
+            with: .codex(rateLimit: "null", resetCredits: #"{"availableCount": 3}"#), for: .codex
         )
 
         await openPanel()
@@ -145,7 +145,7 @@ struct BankedResetTests {
         await transport.answer(with: .json(#"""
             {
               "five_hour": {"utilization": 35.0, "resets_at": "2026-09-23T17:00:00.000000+00:00"},
-              "rate_limit_reset_credits": {"available_count": 3}
+              "rate_limit_reset_credits": {"availableCount": 3}
             }
             """#), for: .claude)
         core.panelOpened()
@@ -170,7 +170,7 @@ struct BankedResetTests {
     @Test func aSuccessfulRefreshReplacesTheCount() async {
         await showThreeBankedResets()
 
-        await answer(resetCredits: #"{"available_count": 1}"#)
+        await answer(resetCredits: #"{"availableCount": 1}"#)
         core.refresh()
         await core.queriesFinished()
 
@@ -195,7 +195,7 @@ struct BankedResetTests {
         }
         #expect(codexCard()?.bankedResets == nil)
 
-        await answer(resetCredits: #"{"available_count": 2}"#)
+        await answer(resetCredits: #"{"availableCount": 2}"#)
         core.refresh()
         await core.queriesFinished()
 
@@ -275,7 +275,7 @@ struct BankedResetTests {
 
         core.setEnabled(false, for: .codex)
         #expect(codexCard() == nil)
-        await answer(resetCredits: #"{"available_count": 1}"#)
+        await answer(resetCredits: #"{"availableCount": 1}"#)
         await transport.hold()
         core.setEnabled(true, for: .codex)
         await transport.waitForQuotaRequests(2)
@@ -312,14 +312,30 @@ struct BankedResetTests {
         #expect(codexCard()?.bankedResets == nil)
     }
 
-    /// Reading the count adds nothing to the query: the same single request
-    /// to the usage route, without extra headers.
-    @Test func theCountComesFromTheUsageQueryAlone() async {
+    /// Reading the count adds nothing to the query: the same single run of
+    /// the app server.
+    @Test func theCountComesFromTheRateLimitsQueryAlone() async {
         await showThreeBankedResets()
 
         let requests = await transport.quotaRequests(to: .codex)
-        #expect(requests.map { $0.url?.absoluteString } == ["https://chatgpt.com/backend-api/wham/usage"])
-        #expect(requests.first?.httpMethod == "GET")
-        #expect(Set(requests.first?.allHTTPHeaderFields?.keys ?? [:].keys) == ["Authorization", "ChatGPT-Account-Id"])
+        #expect(requests.map { $0.url?.scheme } == ["uzzy-cli"])
+    }
+
+    /// When the app server lists every credit, each one counts until it
+    /// expires.
+    @Test func listedCreditsExpireOneByOne() async {
+        let soon = Samples.readingMoment.addingTimeInterval(3_600)
+        let later = Samples.readingMoment.addingTimeInterval(86_400)
+        await answer(resetCredits: """
+            {"availableCount": 2, "credits": [
+              {"id": "a", "resetType": "codexRateLimits", "status": "available", "grantedAt": 1, "expiresAt": \(Int(soon.timeIntervalSince1970))},
+              {"id": "b", "resetType": "codexRateLimits", "status": "available", "grantedAt": 1, "expiresAt": \(Int(later.timeIntervalSince1970))}
+            ]}
+            """)
+        await openPanel()
+        #expect(codexCard()?.bankedResets == 2)
+
+        clock.advance(by: 2 * 3_600)
+        #expect(codexCard()?.bankedResets == 1)
     }
 }

@@ -88,7 +88,7 @@ struct PrepaidStateTests {
         await profile()
         await transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD"}"#), for: .claude)
         await transport.answer(with: .json(#"{"five_hour":{"utilization":35},"iguana_necktie":{"remaining_dollars":90,"resets_at":"2030-01-02T12:00:00Z"}}"#), for: .claude)
-        await transport.answer(with: .json(#"{"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000}},"credits":{"balance":"123.45","unlimited":false}}"#), for: .codex)
+        await transport.answer(with: .json(#"{"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300},"credits":{"balance":"123.45","unlimited":false}}}"#), for: .codex)
         await transport.answerCredits(with: .json(#"{"billingMode":2,"eligible":true,"availableCents":"725"}"#), for: .cursor)
         let core = core(provider)
         await open(core)

@@ -6,8 +6,8 @@ import UzzyCore
 struct CreditBalanceTests {
     @Test func fractionalCodexCreditsAreAQuantityAlongsideUnchangedQuotas() async {
         let transport = SampleTransport(codexResponse: Data("""
-            {"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000}},
-             "credits":{"balance":"123.45","unlimited":false,"has_credits":true}}
+            {"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300},
+             "credits":{"balance":"123.45","unlimited":false,"has_credits":true}}}
             """.utf8))
         let core = UsageCore(
             claudeSessionReader: NoSessionReader(), codexSessionReader: SampleSessionReader(),
@@ -25,8 +25,8 @@ struct CreditBalanceTests {
     @Test(arguments: ["0", "-1", "NaN", "Infinity", "12junk", "1e999", "1" + String(repeating: "0", count: 200), "999999999999999999999999999999999999999999"])
     func invalidOrZeroCodexBalancesNeverHideQuotas(_ balance: String) async {
         let transport = SampleTransport(codexResponse: Data("""
-            {"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000}},
-             "credits":{"balance":"\(balance)","unlimited":false}}
+            {"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300},
+             "credits":{"balance":"\(balance)","unlimited":false}}}
             """.utf8))
         let core = UsageCore(
             claudeSessionReader: NoSessionReader(), codexSessionReader: SampleSessionReader(),
@@ -78,7 +78,7 @@ struct CreditBalanceTests {
     }
 
     @Test func aLargeExactCodexCreditQuantityIsPreserved() async {
-        let transport = SampleTransport(codexResponse: Data(#"{"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000}},"credits":{"balance":"100000000000000000000000000000000000000","unlimited":false}}"#.utf8))
+        let transport = SampleTransport(codexResponse: Data(#"{"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300},"credits":{"balance":"100000000000000000000000000000000000000","unlimited":false}}}"#.utf8))
         let core = UsageCore(claudeSessionReader: NoSessionReader(), codexSessionReader: SampleSessionReader(), cursorSessionReader: NoSessionReader(), antigravitySessionReader: NoSessionReader(), transport: transport, clock: FixedClock(Samples.readingMoment))
         core.panelOpened()
         await core.queriesFinished()
@@ -88,7 +88,7 @@ struct CreditBalanceTests {
     @Test(arguments: ["", #","credits":null"#, #","credits":{"balance":"123.45","unlimited":true}"#])
     func absentAndUnlimitedCodexCreditsLeaveQuotasVisible(_ creditFields: String) async {
         let transport = SampleTransport(codexResponse: Data("""
-            {"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000}}\(creditFields)}
+            {"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300}\(creditFields)}}
             """.utf8))
         let core = UsageCore(claudeSessionReader: NoSessionReader(), codexSessionReader: SampleSessionReader(), cursorSessionReader: NoSessionReader(), antigravitySessionReader: NoSessionReader(), transport: transport, clock: FixedClock(Samples.readingMoment), initialEnabledProviders: [.codex])
         core.panelOpened()

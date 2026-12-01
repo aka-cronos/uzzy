@@ -38,36 +38,38 @@ public enum Samples {
     }
     """#.utf8)
 
-    /// Codex's `GET /backend-api/wham/usage` for a ChatGPT session, on the
-    /// Plus plan. Includes fields that are ignored (identifiers, credits,
-    /// `spend_control` and `model_usage`).
+    /// Codex's `account/rateLimits/read` result from `codex app-server`, on
+    /// the Plus plan. The main limit (`codex`) is repeated under
+    /// `rateLimitsByLimitId`, as the app server sends it. Includes fields
+    /// that are ignored (identifiers, spend control and the upsell).
     public static let codexUsageResponse = Data(#"""
     {
-      "user_id": "user-sample",
-      "account_id": "sample-account",
-      "email": "sample@example.com",
-      "plan_type": "plus",
-      "rate_limit": {
-        "allowed": true,
-        "limit_reached": false,
-        "primary_window": {"used_percent": 12, "limit_window_seconds": 18000, "reset_after_seconds": 12480, "reset_at": 1790186400},
-        "secondary_window": {"used_percent": 41, "limit_window_seconds": 604800, "reset_after_seconds": 401280, "reset_at": 1790575200}
+      "ordinaryUsageAllowed": true,
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "normalModelSlug": null,
+        "primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1790186400},
+        "secondary": {"usedPercent": 41, "windowDurationMins": 10080, "resetsAt": 1790575200},
+        "credits": {"hasCredits": true, "unlimited": false, "balance": "0"},
+        "individualLimit": null,
+        "spendControlReached": false,
+        "planType": "plus",
+        "rateLimitReachedType": null
       },
-      "code_review_rate_limit": null,
-      "additional_rate_limits": null,
-      "model_usage": {"sample-model": {"available": true, "available_at": null, "credits_would_enable": false}},
-      "credits": {
-        "has_credits": true,
-        "unlimited": false,
-        "overage_limit_reached": false,
-        "balance": "0",
-        "approx_local_messages": [0, 0],
-        "approx_cloud_messages": [0, 0]
+      "rateLimitsByLimitId": {
+        "codex": {
+          "limitId": "codex",
+          "limitName": null,
+          "primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1790186400},
+          "secondary": {"usedPercent": 41, "windowDurationMins": 10080, "resetsAt": 1790575200},
+          "credits": {"hasCredits": true, "unlimited": false, "balance": "0"},
+          "planType": "plus"
+        }
       },
-      "spend_control": {"reached": false, "individual_limit": null},
-      "rate_limit_reached_type": null,
-      "promo": null,
-      "rate_limit_reset_credits": {"available_count": 0, "applicable_available_count": 0}
+      "rateLimitResetCredits": {"availableCount": 0, "credits": []},
+      "accountId": "sample-account",
+      "rateLimitUpsell": null
     }
     """#.utf8)
 

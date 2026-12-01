@@ -163,8 +163,8 @@ struct ProviderVisibilityTests {
         await core.queriesFinished()
 
         let sentAfter = await transport.quotaRequests(to: provider).dropFirst(sentBefore)
-        // Antigravity's CLI keeps its own session: its query sends no token.
-        let token = provider == .antigravity ? nil : "Bearer new-token"
+        // A provider's CLI keeps its own session: its query sends no token.
+        let token = [.antigravity, .codex].contains(provider) ? nil : "Bearer new-token"
         #expect(sentAfter.map { $0.value(forHTTPHeaderField: "Authorization") } == Array(repeating: token, count: provider == .cursor ? 2 : 1))
     }
 

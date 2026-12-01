@@ -23,7 +23,7 @@ struct PlanTests {
         if case .quotas = card?.content { true } else { false }
     }
 
-    // MARK: Codex: `plan_type` in the usage response
+    // MARK: Codex: `planType` in the rate limits
 
     func codexCore() -> UsageCore {
         UsageCore(
@@ -37,12 +37,12 @@ struct PlanTests {
         )
     }
 
-    /// The sample response's windows, with `plan` as its `plan_type` JSON,
+    /// The sample response's windows, with `plan` as its `planType` JSON,
     /// or without one when `nil`.
     func codexResponse(plan: String?) -> HTTPResult {
-        let planField = plan.map { #""plan_type": \#($0), "# } ?? ""
+        let planField = plan.map { #""planType": \#($0), "# } ?? ""
         return .json(#"""
-        {\#(planField)"rate_limit": {"primary_window": {"used_percent": 12, "limit_window_seconds": 18000, "reset_at": 1790186400}}}
+        {"rateLimits": {\#(planField)"primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1790186400}}}
         """#)
     }
 

@@ -536,7 +536,7 @@ private struct FailureMessage: View {
                 title: "Incompatible session",
                 detail: "The \(provider.officialApp) session is in a format \(Format.appName) doesn't recognize."
             )
-        case .sessionExpired where provider == .claude || provider == .codex:
+        case .sessionExpired where provider == .claude:
             // The card reads the session again on its own while the panel
             // is open; Cursor's key is read only on a user action.
             Message(title: "Session expired", detail: "Renew the session in \(provider.officialApp). \(Format.appName) updates on its own.")
@@ -635,7 +635,7 @@ extension Provider {
     /// Uzzy asks the provider's official CLI for the usage limits, rather
     /// than reusing its session.
     var asksItsCLI: Bool {
-        self == .antigravity
+        self == .antigravity || self == .codex
     }
 
     /// The app whose session the card reuses, or the official CLI Uzzy asks

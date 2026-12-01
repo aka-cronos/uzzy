@@ -65,16 +65,20 @@ enum CreditDecimal {
 }
 
 extension Codex {
+    /// `rateLimits.credits` of the app server's rate limits.
     static func creditBalance(from body: Data, accountID: String, at now: Date) -> CreditState {
         struct Envelope: Decodable {
-            let credits: Balance?
+            let rateLimits: Snapshot?
+            struct Snapshot: Decodable {
+                let credits: Balance?
+            }
             struct Balance: Decodable {
                 let balance: String?
                 let unlimited: Bool?
             }
         }
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: body) else { return .invalid(keeping: nil) }
-        guard let credits = envelope.credits else { return .absent }
+        guard let credits = envelope.rateLimits?.credits else { return .absent }
         if credits.unlimited == true { return .unlimited }
         guard let text = credits.balance else { return .absent }
         guard let amount = CreditDecimal.parse(text) else { return .invalid(keeping: nil) }
