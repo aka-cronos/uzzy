@@ -14,6 +14,8 @@ struct QuotaReading: Sendable, Equatable {
     /// How far an unused window's moving reset may be from the reading moment
     /// plus the period's length.
     private let unstartedWindowAgreement: TimeInterval
+    /// The provider says nobody used the window yet, so it has no reset.
+    private let isUnused: Bool
 
     /// What the provider reported for the quota.
     private enum Figures: Sendable, Equatable {
@@ -31,13 +33,15 @@ struct QuotaReading: Sendable, Equatable {
         resets: [Date],
         readAt: Date,
         startsOnFirstUse: Bool = false,
-        unstartedWindowAgreement: TimeInterval = QuotaReading.unstartedWindowAgreement
+        unstartedWindowAgreement: TimeInterval = QuotaReading.unstartedWindowAgreement,
+        isUnused: Bool = false
     ) {
         self.period = period
         figures = .usedPercents(usedPercents, resets: resets)
         self.readAt = readAt
         self.startsOnFirstUse = startsOnFirstUse
         self.unstartedWindowAgreement = unstartedWindowAgreement
+        self.isUnused = isUnused
     }
 
     /// Claude's usage credits spent this month, and their monthly limit.
@@ -47,6 +51,7 @@ struct QuotaReading: Sendable, Equatable {
         self.readAt = readAt
         startsOnFirstUse = false
         unstartedWindowAgreement = Self.unstartedWindowAgreement
+        isUnused = false
     }
 
     /// Copies of a figure that differ by more than this contradict each other.
@@ -77,10 +82,10 @@ struct QuotaReading: Sendable, Equatable {
     static let unstartedWindowAgreement: TimeInterval = 5 * 60
 
     /// Nil for money spent, which has no reset at all, and for a window that
-    /// has not started.
+    /// has not started or the provider reports unused.
     private func reset(at now: Date) -> Reset? {
         guard case .usedPercents(let usedPercents, let resets) = figures else { return nil }
-        if hasNotStarted(usedPercents: usedPercents, resets: resets) { return nil }
+        if isUnused || hasNotStarted(usedPercents: usedPercents, resets: resets) { return nil }
         guard let reset = resets.first,
               resets.allSatisfy({ abs($0.timeIntervalSince(readAt)) <= Self.maxResetDistance }),
               resets.allSatisfy({ abs($0.timeIntervalSince(reset)) <= Self.resetAgreement })

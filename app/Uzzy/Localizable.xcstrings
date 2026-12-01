@@ -122,6 +122,17 @@
         }
       }
     },
+    "%@ didn't report the usage limits. Check that it works in Terminal and click Refresh." : {
+      "comment" : "%@ is the official CLI, e.g. \"Antigravity CLI\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no informó de los límites de uso. Comprueba que funciona en Terminal y pulsa Actualizar."
+          }
+        }
+      }
+    },
     "%@ didn't respond in time. Click Refresh to try again." : {
       "comment" : "%@ is the provider.",
       "localizations" : {
@@ -538,6 +549,39 @@
         }
       }
     },
+    "Checks the usage limits with %@ on this Mac." : {
+      "comment" : "%@ is the official CLI, e.g. \"Antigravity CLI\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta los límites de uso con %@ en este Mac."
+          }
+        }
+      }
+    },
+    "CLI error" : {
+      "comment" : "A provider's official CLI ran but didn't report the usage limits.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de la CLI"
+          }
+        }
+      }
+    },
+    "CLI not found" : {
+      "comment" : "A provider's official CLI isn't installed.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI no encontrada"
+          }
+        }
+      }
+    },
     "Close Window" : {
       "comment" : "The main menu command that closes the front window or the panel.",
       "localizations" : {
@@ -694,6 +738,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sesión incompatible"
+          }
+        }
+      }
+    },
+    "Install %@ and click Refresh." : {
+      "comment" : "%@ is the official CLI, e.g. \"Antigravity CLI\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala %@ y pulsa Actualizar."
           }
         }
       }

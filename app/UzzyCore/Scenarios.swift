@@ -47,7 +47,7 @@ extension Scenario {
     /// visible state of the panel.
     public static let all: [Scenario] = [
         quotas, cursorWeekly, creditBalances, staleCreditBalances, hiddenCreditBalances, usageCredits, uncappedUsageCredits, loading, newAccount, stale, pendingConfirmation, unknownReset, unusedWindows, unavailable, withoutSubscriptionQuotas,
-        uninterpretable, noSession, sessionExpired, reusedSessionRejected, sessionAccessDenied, cursorNeedsAccess, unavailableSessionStores,
+        uninterpretable, noSession, cliNotFound, sessionExpired, reusedSessionRejected, sessionAccessDenied, cursorNeedsAccess, unavailableSessionStores,
         incompatibleSession, incompatibleResponse, incompatibleCursorReset,
         networkFailures, refused, longContent, bankedResets,
     ]
@@ -123,6 +123,7 @@ extension Scenario {
         await stage.transport.answer(with: .networkError, for: .claude)
         await stage.transport.answer(with: .status(503), for: .codex)
         await stage.transport.answer(with: .timeout, for: .cursor)
+        await stage.transport.answer(with: .failure(.cliFailed), for: .antigravity)
         await stage.openPanel()
     }
 
@@ -202,6 +203,13 @@ extension Scenario {
         await stage.openPanel()
     }
 
+    /// The official CLI Uzzy asks for Antigravity's usage limits is not
+    /// installed.
+    public static let cliNotFound = Scenario("cliNotFound", "CLI not installed") { stage in
+        await stage.sessionReaders[.antigravity]?.answer(with: .cliNotFound)
+        await stage.openPanel()
+    }
+
     /// «Session expired»: every provider rejects its session (401).
     public static let sessionExpired = Scenario("sessionExpired", "Session expired") { stage in
         await stage.transport.answer(with: .status(401))
@@ -257,6 +265,7 @@ extension Scenario {
         await stage.transport.answer(with: .json("<html>Sample maintenance page</html>"), for: .claude)
         await stage.transport.answer(with: .codex(rateLimit: "null"), for: .codex)
         await stage.transport.answer(with: .json("{}"), for: .cursor)
+        await stage.transport.answer(with: .json(#"{"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": []}}}"#), for: .antigravity)
         await stage.openPanel()
     }
 
@@ -274,11 +283,12 @@ extension Scenario {
         await stage.transport.answer(with: .networkError, for: .claude)
         await stage.transport.answer(with: .timeout, for: .codex)
         await stage.transport.answer(with: .status(503), for: .cursor)
+        await stage.transport.answer(with: .networkError, for: .antigravity)
         await stage.openPanel()
     }
 
-    /// Claude refuses the query (403); Codex asks to wait 10
-    /// minutes and Cursor asks to wait without saying how long (429).
+    /// Claude refuses the query (403); Codex asks to wait 10 minutes and
+    /// Cursor asks to wait without saying how long (429).
     public static let refused = Scenario("refused", "Access refused and too many queries") { stage in
         await stage.transport.answer(with: .status(403), for: .claude)
         await stage.transport.answer(
@@ -360,6 +370,7 @@ final class Stage {
         .claude: ControlledSessionReader(session: Samples.claudeSession),
         .codex: ControlledSessionReader(),
         .cursor: ControlledSessionReader(session: Samples.cursorSession),
+        .antigravity: ControlledSessionReader(),
     ]
     let core: UsageCore
 
@@ -368,6 +379,7 @@ final class Stage {
             claudeSessionReader: sessionReaders[.claude]!,
             codexSessionReader: sessionReaders[.codex]!,
             cursorSessionReader: sessionReaders[.cursor]!,
+            antigravitySessionReader: sessionReaders[.antigravity]!,
             transport: transport,
             clock: clock,
             // Keeps the scenarios' failures out of the system log.

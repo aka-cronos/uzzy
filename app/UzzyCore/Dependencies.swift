@@ -38,6 +38,9 @@ public enum SessionReading: Sendable, Equatable {
     /// The session is encrypted with a key the user has not let the app
     /// read yet. Nothing was read from the Keychain.
     case needsAccess
+    /// The provider's official CLI, which holds the session, is not
+    /// installed where the app looks for it.
+    case cliNotFound
 }
 
 public protocol SessionReader: Sendable {
@@ -108,6 +111,10 @@ public enum HTTPResult: Sendable, Equatable {
     /// The response grew past the byte budget and was dropped before being
     /// decoded.
     case responseTooLarge
+    /// The query failed for a reason its transport already knows, e.g. a
+    /// provider's official CLI said it is signed out. Never sent by
+    /// `URLSessionTransport`.
+    case failure(Failure)
 }
 
 public protocol HTTPTransport: Sendable {

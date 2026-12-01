@@ -13,6 +13,7 @@ struct SessionRecheckTests {
         .claude: ControlledSessionReader(),
         .codex: ControlledSessionReader(),
         .cursor: ControlledSessionReader(),
+        .antigravity: ControlledSessionReader(),
     ]
     let transport = ControlledTransport()
     let core: UsageCore
@@ -23,6 +24,7 @@ struct SessionRecheckTests {
             claudeSessionReader: readers[.claude]!,
             codexSessionReader: readers[.codex]!,
             cursorSessionReader: readers[.cursor]!,
+            antigravitySessionReader: readers[.antigravity]!,
             transport: transport,
             clock: clock,
             log: RecordingLog()
@@ -49,6 +51,7 @@ struct SessionRecheckTests {
         case .claude: .claudeSample
         case .codex: .codexSample
         case .cursor: .cursorSample
+        case .antigravity: .antigravitySample
         }
         await transport.answer(with: sample, for: provider)
         clock.advance(by: Self.recheck)

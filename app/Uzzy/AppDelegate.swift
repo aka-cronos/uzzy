@@ -12,11 +12,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, App
     /// Shared by Cursor's session reader and the core, which withdraws it
     /// when Cursor is turned off.
     private static let cursorAccess = DefaultsAccessConsent(key: "cursorKeychainAccess")
-    private static let transport = URLSessionTransport()
+    /// Finds the official CLIs some providers are asked through.
+    private static let cliLocator = ExecutableLocator()
+    /// Queries over the web, or through a provider's official CLI.
+    private static let transport = ProviderTransport(
+        web: URLSessionTransport(),
+        cli: CLITransport(locator: AppDelegate.cliLocator)
+    )
     private let realCore = UsageCore(
         claudeSessionReader: ClaudeCodeSessionReader(),
         codexSessionReader: CodexCLISessionReader(),
         cursorSessionReader: CursorSessionReader(consent: AppDelegate.cursorAccess),
+        antigravitySessionReader: CLISessionReader(executableName: "agy", locator: AppDelegate.cliLocator),
         cursorAccess: AppDelegate.cursorAccess,
         transport: AppDelegate.transport,
         clock: SystemClock(),

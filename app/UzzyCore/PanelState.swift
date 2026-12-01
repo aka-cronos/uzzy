@@ -4,6 +4,7 @@ public enum Provider: Sendable, Hashable, CaseIterable {
     case claude
     case codex
     case cursor
+    case antigravity
 }
 
 public struct PanelState: Sendable, Equatable {
@@ -110,6 +111,12 @@ public enum Failure: Error, Sendable, Equatable {
     case responseTooLarge
     /// Cursor sent a billing-cycle reset in an unsupported format.
     case incompatibleResetFormat
+    /// The provider's official CLI, which Uzzy asks for the usage limits,
+    /// is not installed where Uzzy looks for it.
+    case cliNotFound
+    /// The provider's official CLI ran but did not report the usage limits,
+    /// e.g. it exited with an error Uzzy cannot tell apart.
+    case cliFailed
 }
 
 /// A subscription quota, independent of the provider's other quotas.
