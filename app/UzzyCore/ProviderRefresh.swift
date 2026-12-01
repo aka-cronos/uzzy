@@ -19,14 +19,6 @@ protocol ProviderAdapter {
     /// response whose quotas were read. `nil` when they report no plan the
     /// adapter knows. Never fails the reading.
     static func plan(of session: Session, response body: Data) -> String?
-    /// The official app renews the session on its own, often after the
-    /// provider rejected it, so while the panel is open the session is read
-    /// again every `ProviderRefresh.recheckInterval` and queried once it
-    /// changes. Reading it must show no prompt and cost no query.
-    static var rereadsRejectedSession: Bool { get }
-    /// The failure to report when `session`'s endpoint cannot be reached;
-    /// `nil` keeps `.offline`.
-    static func failure(whenUnreachable session: Session) -> Failure?
     /// The query runs the provider's official CLI, which the app stops when
     /// the panel closes and nothing is refreshed in the background, so no
     /// process outlives what the person is looking at.
@@ -36,11 +28,7 @@ protocol ProviderAdapter {
 extension ProviderAdapter {
     static func metadataRequest(for session: Session, after response: Data) -> URLRequest? { nil }
 
-    static var rereadsRejectedSession: Bool { false }
-
     static var stopsQueryWhenPanelCloses: Bool { false }
-
-    static func failure(whenUnreachable session: Session) -> Failure? { nil }
 
     static func bankedResets(from body: Data, readAt moment: Date) -> BankedResets? {
         nil
@@ -89,17 +77,6 @@ final class ProviderRefresh {
     @ObservationIgnored private var scheduledRetry: ScheduledWork? {
         didSet { oldValue?.cancel() }
     }
-    /// The only scheduled read of a rejected session, for adapters that
-    /// reread it. `nil` while the panel is closed or nothing was rejected.
-    @ObservationIgnored private var scheduledRecheck: ScheduledWork? {
-        didSet { oldValue?.cancel() }
-    }
-
-    /// How often a rejected session is read again while the panel is open.
-    nonisolated static let recheckInterval: TimeInterval = 30
-    /// The session the provider last rejected, which reading it again on
-    /// its own never queries. `nil` once a query succeeds.
-    @ObservationIgnored private var rejectedSession: Session?
 
     /// Called on the main actor each time a query ends with a new reading,
     /// fresh or failed.
@@ -186,8 +163,6 @@ final class ProviderRefresh {
         } else {
             cancelQuery()
             scheduledRetry = nil
-            scheduledRecheck = nil
-            rejectedSession = nil
             reading = .loading
             clearCredits()
             session = nil
@@ -229,7 +204,6 @@ final class ProviderRefresh {
     func panelClosed(stoppingQuery: Bool = false) {
         isPanelOpen = false
         scheduledRetry = nil
-        scheduledRecheck = nil
         if stoppingQuery, adapter.stopsQueryWhenPanelCloses {
             cancelQuery()
         }
@@ -279,25 +253,7 @@ final class ProviderRefresh {
                 reading = result
                 planRetry(after: result)
             }
-            planRecheck()
             if result != nil { readingChanged?(provider) }
-        }
-    }
-
-    /// While the panel is open and the provider rejected the session, reads
-    /// it again after a while, for adapters that reread it. The read skips
-    /// the query while the session is still the rejected one, even when an
-    /// automatic query was rejected: only a user action checks that one.
-    private func planRecheck() {
-        guard adapter.rereadsRejectedSession, isEnabled, isPanelOpen,
-              case .failed(let failure, _) = reading, failure.isRejection
-        else {
-            scheduledRecheck = nil
-            return
-        }
-        scheduledRecheck = clock.schedule(at: clock.now().addingTimeInterval(Self.recheckInterval)) { [weak self] in
-            guard let self, isEnabled, isPanelOpen else { return }
-            startQuery(.read(skipping: rejectedSession))
         }
     }
 
@@ -341,19 +297,6 @@ final class ProviderRefresh {
             let sessionReading = await sessionReader.read()
             guard isCurrent(queryID) else { return nil }
             if let failure = Failure(sessionReading) {
-                // When a local-endpoint session (such as a running app's local
-                // service) disappears, treat it as an unreachable session
-                // rather than no session so stale readings stay visible and
-                // the recheck picks the app up again when it relaunches.
-                if failure == .noSession,
-                   let previous = self.session ?? self.rejectedSession,
-                   let unreachableFailure = adapter.failure(whenUnreachable: previous) {
-                    let kept = reading.lastValidReading(of: previous.accountID)
-                    self.session = nil
-                    if unreachableFailure.isRejection { rejectedSession = previous }
-                    staleCredits()
-                    return .failed(unreachableFailure, keeping: kept)
-                }
                 self.session = nil
                 clearCredits()
                 return .failed(failure, keeping: nil)
@@ -395,7 +338,6 @@ final class ProviderRefresh {
         case .quotas(let quotas, let bankedResets, let plan):
             let valid = LastValidReading(quotas: quotas, accountID: session.accountID, bankedResets: bankedResets, plan: plan)
             reading = .quotas(valid)
-            rejectedSession = nil
             if let accountID = session.accountID, !accountID.isEmpty, case .response(let response) = result {
                 if provider == .claude {
                     cloudCreditState = Claude.cloudCredit(from: response.body, accountID: accountID, at: clock.now())
@@ -410,23 +352,8 @@ final class ProviderRefresh {
                         ?? CreditState.failed(keeping: nil).retaining(creditBalanceState, at: clock.now())
                 }
                 if provider == .claude {
-                    let profile = await transport.send(Claude.profileRequest(for: session))
-                    guard isCurrent(queryID) else { return nil }
-                    if let profileBody = successfulBody(profile),
-                       let organizationID = Claude.organization(from: profileBody, accountID: accountID) {
-                        if creditBalanceState.visible(at: clock.now())?.organizationID != organizationID {
-                            creditBalanceState = .absent
-                        }
-                        let prepaid = await transport.send(Claude.prepaidRequest(for: session, organizationID: organizationID))
-                        guard isCurrent(queryID) else { return nil }
-                        creditBalanceState = successfulBody(prepaid).map {
-                            Claude.prepaidBalance(from: $0, accountID: accountID, organizationID: organizationID, at: clock.now())
-                        }?.retaining(creditBalanceState, at: clock.now())
-                            ?? CreditState.failed(keeping: nil).retaining(creditBalanceState, at: clock.now())
-                    } else {
-                        // A failed profile lookup leaves the organization uncertain.
-                        creditBalanceState = .failed(keeping: nil)
-                    }
+                    creditBalanceState = Claude.prepaidBalance(from: response.body, accountID: accountID, at: clock.now())
+                        .retaining(creditBalanceState, at: clock.now())
                 }
                 if provider == .codex {
                     creditBalanceState = Codex.creditBalance(from: response.body, accountID: accountID, at: clock.now())
@@ -441,7 +368,6 @@ final class ProviderRefresh {
         staleCredits()
         log.record(.queryFailed(provider, failure))
         let kept = reading.lastValidReading(of: session.accountID)
-        if failure.isRejection { rejectedSession = session }
         if failure.isRejection, case .reuse = source {
             // The official app may have renewed the token since it was
             // read, so the session is not called expired: the figures go
@@ -477,7 +403,7 @@ final class ProviderRefresh {
         let response: HTTPResponse
         switch result {
         case .response(let received): response = received
-        case .networkError: return .failed(adapter.failure(whenUnreachable: session) ?? .offline)
+        case .networkError: return .failed(.offline)
         case .timeout: return .failed(.timedOut)
         case .responseTooLarge: return .failed(.responseTooLarge)
         case .failure(let failure): return .failed(failure)

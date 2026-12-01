@@ -73,19 +73,18 @@ struct ClaudePanelTests {
         ]))
     }
 
-    @Test func queriesClaudeUsageAndResetsWithTheExistingSession() async {
+    /// One run of Claude Code's CLI, and no token or other request.
+    @Test func queriesClaudeUsageOnceThroughItsCLI() async {
         let transport = SampleTransport()
         let core = core(transport: transport)
 
         core.panelOpened()
         await core.queriesFinished()
 
-        let requests = await transport.quotaRequests
+        let requests = await transport.requests
         #expect(requests.count == 1)
-        #expect(requests.first?.httpMethod == "GET")
-        #expect(requests.first?.url == URL(string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1"))
-        #expect(requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer sample-token")
-        #expect(requests.first?.value(forHTTPHeaderField: "anthropic-beta") == "oauth-2025-04-20")
-        #expect(requests.first?.value(forHTTPHeaderField: "User-Agent") == "claude-cli/2.1.322 (external, cli)")
+        #expect(requests.first?.url?.scheme == "uzzy-cli")
+        #expect(requests.first?.url?.host == "claude")
+        #expect(requests.first?.allHTTPHeaderFields?.isEmpty ?? true)
     }
 }

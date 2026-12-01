@@ -7,7 +7,6 @@ struct PrepaidStateTests {
     let transport = ControlledTransport()
     let session = ControlledSessionReader()
     let clock = ManualClock(Samples.readingMoment)
-    let organization = "00000000-0000-4000-8000-000000000201"
 
     func core(_ provider: Provider) -> UsageCore {
         UsageCore(
@@ -24,29 +23,31 @@ struct PrepaidStateTests {
         await core.queriesFinished()
     }
 
-    func profile(organization: String? = nil, account: String = "sample-account") async {
-        await transport.answerProfile(with: .json("""
-            {"account":{"uuid":"\(account)"},"organization":{"uuid":"\(organization ?? self.organization)"}}
-            """))
+    /// A Claude usage report whose `spend.balance` is `balance` JSON.
+    func claudeUsage(balance: String) -> HTTPResult {
+        .json(#"{"five_hour":{"utilization":35},"spend":{"used":{"amount_minor":0,"currency":"USD","exponent":2},"balance":\#(balance)}}"#)
     }
 
-    @Test func claudeResolvesOrganizationAndUsesItsCurrencyExponent() async {
-        await profile()
-        await transport.answerCredits(with: .json(#"{"amount":999,"amount_without_scoped_credits":725,"currency":"KWD"}"#), for: .claude)
+    /// Claude's prepaid balance comes with its usage report, in its
+    /// currency's minor units and exponent.
+    @Test func claudeReadsItsBalanceFromTheUsageReport() async {
+        await transport.answer(with: claudeUsage(balance: #"{"amount_minor":725,"currency":"KWD","exponent":3}"#), for: .claude)
         let core = core(.claude)
         await open(core)
         let reading = core.state.cards.first?.creditBalance
         #expect(reading?.value == .money(Money(amount: Decimal(string: "0.725")!, currency: "KWD")))
         #expect(reading?.accountID == "sample-account")
-        #expect(reading?.organizationID == organization)
-        let request = await transport.requests.last
-        #expect(request?.url?.path == "/api/oauth/organizations/\(organization)/prepaid/credits")
-        #expect(request?.value(forHTTPHeaderField: "x-organization-uuid") == organization)
+        #expect(reading?.source == .claudePrepaid)
+        #expect(await transport.requests.count == 1)
     }
 
-    @Test func legacyClaudeMoneyCannotIncludePositiveScopedTranches() async {
-        await profile()
-        await transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD","tranches":[{"remaining_amount_minor_units":100,"scope":{"product":"cloud"}}]}"#), for: .claude)
+    @Test(arguments: [
+        "null", #"{"amount_minor":0,"currency":"USD","exponent":2}"#, #"{"amount_minor":-1,"currency":"USD","exponent":2}"#,
+        #"{"amount_minor":7.5,"currency":"USD","exponent":2}"#, #"{"amount_minor":725,"currency":"XYZ","exponent":2}"#,
+        #"{"amount_minor":725,"currency":"USD"}"#, #""broken""#,
+    ])
+    func aZeroMissingOrMalformedClaudeBalanceShowsNoneAndKeepsTheQuotas(_ balance: String) async {
+        await transport.answer(with: claudeUsage(balance: balance), for: .claude)
         let core = core(.claude)
         await open(core)
         #expect(core.state.cards.first?.creditBalance == nil)
@@ -70,24 +71,9 @@ struct PrepaidStateTests {
         #expect(request?.httpBody == Data(#"{"limit":1,"skipBalanceCache":true}"#.utf8))
     }
 
-    @Test func newOrganizationNeverRetainsThePreviousOrganizationsBalance() async {
-        await profile()
-        await transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD"}"#), for: .claude)
-        let core = core(.claude)
-        await open(core)
-        #expect(core.state.cards.first?.creditBalance != nil)
-        await profile(organization: "00000000-0000-4000-8000-000000000202")
-        await transport.answerCredits(with: .networkError, for: .claude)
-        core.refresh()
-        await core.queriesFinished()
-        #expect(core.state.cards.first?.creditBalance == nil)
-    }
-
     @Test(arguments: [Provider.claude, .codex, .cursor], [SessionReading.noSession, .session(Session(accessToken: "other-token", accountID: "other-account")), .session(Session(accessToken: "uncertain-token", accountID: nil))])
     func signOutAccountChangeAndUncertainIdentityClearCredit(_ provider: Provider, _ next: SessionReading) async {
-        await profile()
-        await transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD"}"#), for: .claude)
-        await transport.answer(with: .json(#"{"five_hour":{"utilization":35},"iguana_necktie":{"remaining_dollars":90,"resets_at":"2030-01-02T12:00:00Z"}}"#), for: .claude)
+        await transport.answer(with: .json(#"{"five_hour":{"utilization":35},"iguana_necktie":{"remaining_dollars":90,"resets_at":"2030-01-02T12:00:00Z"},"spend":{"balance":{"amount_minor":725,"currency":"USD","exponent":2}}}"#), for: .claude)
         await transport.answer(with: .json(#"{"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300},"credits":{"balance":"123.45","unlimited":false}}}"#), for: .codex)
         await transport.answerCredits(with: .json(#"{"billingMode":2,"eligible":true,"availableCents":"725"}"#), for: .cursor)
         let core = core(provider)
@@ -120,20 +106,6 @@ struct PrepaidStateTests {
         #expect(await transport.requests.isEmpty)
     }
 
-    @Test func profileAccountMismatchAndLookupFailureClearOrganizationScope() async {
-        await profile()
-        await transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD"}"#), for: .claude)
-        let core = core(.claude)
-        await open(core)
-        await profile(account: "other-account")
-        core.refresh()
-        await core.queriesFinished()
-        #expect(core.state.cards.first?.creditBalance == nil)
-        await transport.answerProfile(with: .timeout)
-        core.refresh()
-        await core.queriesFinished()
-        #expect(core.state.cards.first?.creditBalance == nil)
-    }
     @Test func aSlowOptionalEndpointDoesNotDelaySuccessfulQuotas() async {
         await transport.holdCredits(for: .cursor)
         let core = core(.cursor)

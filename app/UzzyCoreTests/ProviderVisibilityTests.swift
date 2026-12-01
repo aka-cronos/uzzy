@@ -164,7 +164,7 @@ struct ProviderVisibilityTests {
 
         let sentAfter = await transport.quotaRequests(to: provider).dropFirst(sentBefore)
         // A provider's CLI keeps its own session: its query sends no token.
-        let token = [.antigravity, .codex].contains(provider) ? nil : "Bearer new-token"
+        let token = provider == .cursor ? "Bearer new-token" : nil
         #expect(sentAfter.map { $0.value(forHTTPHeaderField: "Authorization") } == Array(repeating: token, count: provider == .cursor ? 2 : 1))
     }
 

@@ -418,7 +418,10 @@ extension Scenario {
         await stage.openPanel()
         stage.core.panelClosed()
         stage.clock.advance(by: 60)
-        await stage.transport.answerCredits(with: .timeout, for: .claude)
+        let cloudCreditExpiry = stage.clock.now().addingTimeInterval(86_400)
+        await stage.transport.answer(
+            with: .json(claudeCreditResponse(balance: #""broken""#, cloudCreditExpiry: cloudCreditExpiry)), for: .claude
+        )
         await stage.transport.answerCredits(with: .networkError, for: .cursor)
         await stage.transport.answer(with: .json(codexCreditResponse(balance: "broken")), for: .codex)
         stage.core.refresh()
@@ -426,25 +429,32 @@ extension Scenario {
     }
 
     public static let hiddenCreditBalances = Scenario("hiddenCreditBalances", "Zero, unlimited and expired credit hidden") { stage in
-        await configureCredits(stage, cloudCreditLifetime: -1)
-        await stage.transport.answerCredits(with: .json(#"{"amount":0,"currency":"USD"}"#), for: .claude)
+        await configureCredits(stage, cloudCreditLifetime: -1, claudeBalance: #"{"amount_minor":0,"currency":"USD","exponent":2}"#)
         await stage.transport.answerCredits(with: .json(#"{"billingMode":2,"eligible":true}"#), for: .cursor)
         await stage.transport.answer(with: .json(codexCreditResponse(balance: "123.45", unlimited: true)), for: .codex)
         await stage.openPanel()
         stage.core.panelClosed()
     }
 
-    private static func configureCredits(_ stage: Stage, cloudCreditLifetime: TimeInterval = 86_400) async {
-        let expiry = stage.clock.now().addingTimeInterval(cloudCreditLifetime).ISO8601Format()
-        await stage.transport.answerProfile(with: .json(#"{"account":{"uuid":"sample-account"},"organization":{"uuid":"00000000-0000-4000-8000-000000000201"}}"#))
-        await stage.transport.answerCredits(with: .json(#"{"amount":725,"currency":"USD","amount_without_scoped_credits":725,"tranches":[]}"#), for: .claude)
+    private static func configureCredits(
+        _ stage: Stage,
+        cloudCreditLifetime: TimeInterval = 86_400,
+        claudeBalance: String = #"{"amount_minor":725,"currency":"USD","exponent":2}"#
+    ) async {
+        let expiry = stage.clock.now().addingTimeInterval(cloudCreditLifetime)
         await stage.transport.answerCredits(with: .json(#"{"billingMode":2,"eligible":true,"availableCents":"725","autoTopUp":{"enabled":false}}"#), for: .cursor)
-        let usage = String(decoding: Samples.claudeUsageResponse, as: UTF8.self)
-            .replacingOccurrences(of: #""iguana_necktie": null"#, with: """
-                "iguana_necktie":{"remaining_dollars":90,"limit_dollars":120,"used_dollars":30,"resets_at":"\(expiry)"}
-                """)
-        await stage.transport.answer(with: .json(usage), for: .claude)
+        await stage.transport.answer(with: .json(claudeCreditResponse(balance: claudeBalance, cloudCreditExpiry: expiry)), for: .claude)
         await stage.transport.answer(with: .json(codexCreditResponse(balance: "123.45")), for: .codex)
+    }
+
+    /// The sample Claude usage report with `balance` as its `spend.balance`
+    /// JSON, and a cloud-session grant until `cloudCreditExpiry` if given.
+    private static func claudeCreditResponse(balance: String, cloudCreditExpiry: Date? = nil) -> String {
+        let grant = cloudCreditExpiry.map {
+            #"{"remaining_dollars":90,"limit_dollars":120,"used_dollars":30,"resets_at":"\#($0.ISO8601Format())"}"#
+        } ?? "null"
+        return String(decoding: Samples.claudeUsageResponse, as: UTF8.self)
+            .replacingOccurrences(of: #""iguana_necktie": null"#, with: #""iguana_necktie": \#(grant), "spend": {"balance": \#(balance)}"#)
     }
 
     private static func codexCreditResponse(balance: String, unlimited: Bool = false) -> String {

@@ -24,6 +24,7 @@ enum CLIQueries {
         switch host {
         case .some(Antigravity.host): return Antigravity.self
         case .some(Codex.host): return Codex.self
+        case .some(Claude.host): return Claude.self
         default: return nil
         }
     }

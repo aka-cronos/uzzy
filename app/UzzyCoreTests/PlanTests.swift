@@ -97,11 +97,11 @@ struct PlanTests {
         #expect(card(.codex, of: core)?.plan == nil)
     }
 
-    // MARK: Claude: `subscriptionType` in Claude Code's Keychain item
+    // MARK: Claude: `subscription_type` in Claude Code's usage report
 
-    func claudeCore(_ tool: SampleSecurityTool) -> UsageCore {
+    func claudeCore() -> UsageCore {
         UsageCore(
-            claudeSessionReader: ClaudeCodeSessionReader(home: tool.directory, securityTool: tool.file),
+            claudeSessionReader: ControlledSessionReader(),
             codexSessionReader: NoSessionReader(),
             cursorSessionReader: NoSessionReader(),
             antigravitySessionReader: NoSessionReader(),
@@ -111,47 +111,49 @@ struct PlanTests {
         )
     }
 
-    /// Claude Code's Keychain item with `subscriptionType` as `plan` JSON,
+    /// Claude Code's usage report with `subscription_type` as `plan` JSON,
     /// or without one when `nil`.
-    func claudeItem(plan: String?) -> String {
-        let planField = plan.map { #", "subscriptionType": \#($0)"# } ?? ""
-        return #"{"claudeAiOauth": {"accessToken": "sample-token", "refreshToken": "sample-refresh", "rateLimitTier": "sample-tier"\#(planField)}}"#
+    func claudeResponse(plan: String?) -> HTTPResult {
+        let planField = plan.map { #""subscription_type": \#($0), "# } ?? ""
+        return .json(#"""
+        {\#(planField)"five_hour": {"utilization": 35.0, "resets_at": "2026-09-23T17:00:00.000000+00:00"}}
+        """#)
     }
 
     @Test(arguments: [("pro", "Pro"), ("max", "Max"), ("team", "Team"), ("enterprise", "Enterprise")])
-    func aKnownClaudePlanIsShownByClaudesName(subscriptionType: String, name: String) async throws {
-        let tool = try SampleSecurityTool()
-        try tool.answer(output: claudeItem(plan: #""\#(subscriptionType)""#))
-        let core = claudeCore(tool)
+    func aKnownClaudePlanIsShownByClaudesName(subscriptionType: String, name: String) async {
+        await transport.answer(with: claudeResponse(plan: #""\#(subscriptionType)""#), for: .claude)
+        let core = claudeCore()
 
         await openPanel(core)
 
         #expect(card(.claude, of: core)?.plan == name)
     }
 
-    /// The session stands whatever its plan is: it still queries, and only
-    /// the plan is missing.
+    /// The quotas stand whatever the plan is: only the plan is missing.
     @Test(arguments: [nil, "null", #""""#, #""MAX""#, #""max_20x""#, #""free""#, "5", #"{"type": "max"}"#])
-    func anyOtherClaudePlanShowsNoPlanAndKeepsTheSession(subscriptionType: String?) async throws {
-        let tool = try SampleSecurityTool()
-        try tool.answer(output: claudeItem(plan: subscriptionType))
-        let core = claudeCore(tool)
+    func anyOtherClaudePlanShowsNoPlanAndKeepsTheQuotas(subscriptionType: String?) async {
+        await transport.answer(with: claudeResponse(plan: subscriptionType), for: .claude)
+        let core = claudeCore()
 
         await openPanel(core)
 
         #expect(showsQuotas(card(.claude, of: core)))
         #expect(card(.claude, of: core)?.plan == nil)
-        #expect(await transport.quotaRequests(to: .claude).first?.value(forHTTPHeaderField: "Authorization") == "Bearer sample-token")
     }
 
-    /// Claude's usage response names no plan, whatever it holds.
-    @Test func claudesPlanNeverComesFromTheUsageResponse() async throws {
-        let tool = try SampleSecurityTool()
-        try tool.answer(output: claudeItem(plan: nil))
-        await transport.answer(with: .json(#"""
-        {"plan_type": "max", "subscriptionType": "max", "five_hour": {"utilization": 35.0, "resets_at": "2026-09-23T17:00:00.000000+00:00"}}
-        """#), for: .claude)
-        let core = claudeCore(tool)
+    /// Only the report names the plan: a plan in the session is never read.
+    @Test func claudesPlanNeverComesFromTheSession() async {
+        await transport.answer(with: claudeResponse(plan: nil), for: .claude)
+        let core = UsageCore(
+            claudeSessionReader: ControlledSessionReader(session: Samples.claudeSession),
+            codexSessionReader: NoSessionReader(),
+            cursorSessionReader: NoSessionReader(),
+            antigravitySessionReader: NoSessionReader(),
+            transport: transport,
+            clock: clock,
+            log: RecordingLog()
+        )
 
         await openPanel(core)
 
@@ -305,7 +307,8 @@ struct PlanTests {
         let core = claudeCore(sessionReader)
         await openPanel(core)
 
-        await sessionReader.answer(with: .session(Session(accessToken: "other-token", accountID: "other-account", plan: "pro")))
+        await sessionReader.answer(with: .session(Session(accessToken: "other-token", accountID: "other-account")))
+        await transport.answer(with: claudeResponse(plan: #""pro""#), for: .claude)
         await transport.hold()
         core.refresh()
         await transport.waitForQuotaRequests(2)
@@ -319,12 +322,13 @@ struct PlanTests {
 
     /// An upgrade keeps the account: the next reading brings the new plan.
     @Test func aChangedPlanOfTheSameAccountIsShownWithTheNextReading() async {
-        let sessionReader = ControlledSessionReader(session: Session(accessToken: "sample-token", accountID: "sample-account", plan: "pro"))
+        let sessionReader = ControlledSessionReader()
         let core = claudeCore(sessionReader)
+        await transport.answer(with: claudeResponse(plan: #""pro""#), for: .claude)
         await openPanel(core)
         #expect(card(.claude, of: core)?.plan == "Pro")
 
-        await sessionReader.answer(with: .session(Samples.claudeSession))
+        await transport.answer(with: .claudeSample, for: .claude)
         core.refresh()
         await core.queriesFinished()
 

@@ -35,7 +35,7 @@ public actor SampleTransport: HTTPTransport {
 
     public func send(_ request: URLRequest) async -> HTTPResult {
         requests.append(request)
-        if request.url?.lastPathComponent == "profile" || request.url?.lastPathComponent == "GetUserPrepaidBilling" {
+        if request.url?.lastPathComponent == "GetUserPrepaidBilling" {
             return .json("{}")
         }
         let body = switch request.url?.host {
@@ -208,7 +208,6 @@ public actor ControlledTransport: HTTPTransport {
         .claude: .claudeSample, .codex: .codexSample, .cursor: .cursorSample, .antigravity: .antigravitySample,
     ]
     private var credits: [Provider: HTTPResult] = [:]
-    private var profile: HTTPResult = .json("{}")
     private var cursorMetadata: HTTPResult = .json(#"{"planInfo":{"includedUsagePeriod":"INCLUDED_USAGE_PERIOD_MONTHLY"}}"#)
     private var held: Set<Provider> = []
     private var heldCredits: Set<Provider> = []
@@ -230,7 +229,6 @@ public actor ControlledTransport: HTTPTransport {
         if held.contains(provider) || (request.isOptionalCreditRequest && heldCredits.contains(provider)) {
             await withCheckedContinuation { heldRequests.append($0) }
         }
-        if request.url?.lastPathComponent == "profile" { return profile }
         if request.isOptionalCreditRequest { return credits[provider] ?? .json("{}") }
         if request.url?.lastPathComponent == "GetPlanInfo" { return cursorMetadata }
         return results[provider] ?? .networkError
@@ -245,10 +243,6 @@ public actor ControlledTransport: HTTPTransport {
 
     public func answerCredits(with result: HTTPResult, for provider: Provider) {
         credits[provider] = result
-    }
-
-    public func answerProfile(with result: HTTPResult) {
-        profile = result
     }
 
     public func answerCursorMetadata(with result: HTTPResult) {
@@ -296,7 +290,7 @@ extension Provider {
     /// The provider a request is sent to, by its host.
     public init?(of request: URLRequest) {
         switch request.url?.host {
-        case "api.anthropic.com": self = .claude
+        case "claude": self = .claude
         case "codex": self = .codex
         case "api2.cursor.sh": self = .cursor
         case "antigravity": self = .antigravity
@@ -405,7 +399,7 @@ public final class RecordingLog: EventLog {
 
 extension URLRequest {
     var isOptionalCreditRequest: Bool {
-        ["profile", "credits", "GetUserPrepaidBilling"].contains(url?.lastPathComponent ?? "")
+        url?.lastPathComponent == "GetUserPrepaidBilling"
     }
 }
 

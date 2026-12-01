@@ -12,7 +12,7 @@ struct AccountChangeTests {
     let transport = ControlledTransport()
     let core: UsageCore
     let refreshInterval: TimeInterval = 5 * 60
-    let otherAccount = Session(accessToken: "other-token", accountID: "other-account")
+    let otherAccount = Session(accessToken: "other-token", accountID: "other-account", endpoint: URL(filePath: "/other-token"))
 
     init() {
         core = UsageCore(claudeSessionReader: sessionReader, codexSessionReader: NoSessionReader(), cursorSessionReader: NoSessionReader(), antigravitySessionReader: NoSessionReader(), transport: transport, clock: clock, log: RecordingLog())
@@ -64,7 +64,7 @@ struct AccountChangeTests {
         await transport.waitForQuotaRequests(2)
 
         #expect(claudeContent() == .loadingNewAccount)
-        #expect(await transport.quotaRequests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer other-token")
+        #expect(await transport.quotaRequests.last?.url?.path(percentEncoded: false) == "/other-token")
         await transport.release()
         await core.queriesFinished()
     }
@@ -74,7 +74,7 @@ struct AccountChangeTests {
         await core.queriesFinished()
         core.panelClosed()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         clock.advance(by: 60)
         core.panelOpened()
         await core.queriesFinished()
@@ -88,14 +88,14 @@ struct AccountChangeTests {
         await core.queriesFinished()
         core.panelClosed()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         clock.advance(by: 60)
         core.panelOpened()
         await core.queriesFinished()
         clock.advance(by: refreshInterval)
         await core.queriesFinished()
 
-        #expect(await transport.quotaRequests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer renewed-token")
+        #expect(await transport.quotaRequests.last?.url?.path(percentEncoded: false) == "/renewed-token")
     }
 
     /// With the same session there is nothing new to verify, even when its
@@ -120,7 +120,7 @@ struct AccountChangeTests {
         await core.queriesFinished()
         core.panelClosed()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "other-token", accountID: nil)))
+        await sessionReader.answer(with: .session(Session(accessToken: "other-token", accountID: nil, endpoint: URL(filePath: "/other-token"))))
         await transport.answer(with: .networkError)
         clock.advance(by: 60)
         core.panelOpened()
@@ -133,7 +133,7 @@ struct AccountChangeTests {
         core.panelOpened()
         await core.queriesFinished()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         await transport.answer(with: .networkError)
         core.refresh()
         await core.queriesFinished()
@@ -171,8 +171,9 @@ struct AccountChangeTests {
         core.systemWoke()
         await core.queriesFinished()
 
-        let tokens = await transport.quotaRequests.dropFirst().map { $0.value(forHTTPHeaderField: "Authorization") }
-        #expect(tokens == Array(repeating: "Bearer other-token", count: 3))
+        // Claude's CLI query names the executable its session found.
+        let sessions = await transport.quotaRequests.dropFirst().map { $0.url?.path(percentEncoded: false) }
+        #expect(sessions == Array(repeating: "/other-token", count: 3))
     }
 
     @Test func withoutASessionThePreviousOneIsNeverUsed() async {
@@ -219,7 +220,7 @@ struct AccountChangeTests {
         core.refresh()
         await core.queriesFinished()
 
-        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account")))
+        await sessionReader.answer(with: .session(Session(accessToken: "renewed-token", accountID: "sample-account", endpoint: URL(filePath: "/renewed-token"))))
         clock.advance(by: 60)
         core.refresh()
         await core.queriesFinished()
